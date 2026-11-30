@@ -536,6 +536,9 @@
   .fin-view .kpi-grid-4{grid-template-columns:repeat(4,1fr);}
   .fin-view .kpi-grid-top{border-radius:10px 10px 0 0;}
   .fin-view .kpi-grid-bottom{border-radius:0 0 10px 10px;border-top:none;}
+  .fin-view table.loc td.ytd-col{background:rgba(120,120,120,.07);font-weight:600;}
+  .fin-view table.loc th.ytd-col{font-weight:700;}
+  .fin-view table.loc td.ytd-first{border-left:1px solid var(--border);}
   .fin-view .kpi-tile{
     background:var(--surface);padding:16px 18px;min-height:118px;
     display:flex;flex-direction:column;gap:8px;
@@ -2161,7 +2164,7 @@ window.addEventListener("unhandledrejection", function(e){
 (function(){
   "use strict";
 
-  var FIN_HTML = "<div class=\"fin-view\"><div class=\"wrap\">\n  <div class=\"week-picker-bar\">\n    <label for=\"weekSelect\" class=\"week-picker-label\">Showing week</label>\n    <select id=\"weekSelect\"></select>\n  </div>\n  <div class=\"week-picker-note\" id=\"weekPickerNote\" style=\"display:none;\"></div>\n\n  <header class=\"top\">\n    <div>\n      <p class=\"brand-eyebrow\">Workforce Strategies LLC &middot; Operations Ledger</p>\n      <h1>Sales, Margin &amp; Cash Tracker</h1>\n    </div>\n    <div class=\"top-meta\">\n      P&amp;L snapshot <br><strong class=\"as-of-date\" id=\"plAsOf\">\u2014</strong><br>\n      <span id=\"snapCount\"></span>\n    </div>\n  </header>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Company at a glance</h2>\n      <span class=\"section-sub\">Change vs. the most recent prior update on file</span>\n    </div>\n    <div class=\"kpi-grid kpi-grid-4 kpi-grid-top\" id=\"kpiGridPL\"></div>\n    <div class=\"kpi-grid kpi-grid-4 kpi-grid-bottom\" id=\"kpiGridCash\" style=\"margin-top:1px;\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Biggest gross-profit movers by location</h2>\n      <span class=\"section-sub\" id=\"moversSub\"></span>\n    </div>\n    <div id=\"moversWrap\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Sales, cost of sales &amp; margin by location</h2>\n      <span class=\"section-sub\" id=\"locAsOf\"></span>\n    </div>\n    <div class=\"table-card\">\n      <div class=\"scroll-x\">\n        <table class=\"loc\">\n          <thead>\n            <tr>\n              <th>Location</th>\n              <th>Sales</th>\n              <th>Cost of Sales</th>\n              <th>Gross Profit</th>\n              <th>Margin</th>\n              <th>Headcount</th>\n              <th>GP / Employee</th>\n            </tr>\n          </thead>\n          <tbody id=\"locBody\"></tbody>\n          <tfoot id=\"locFoot\"></tfoot>\n        </table>\n      </div>\n    </div>\n    <div class=\"form-note\" style=\"margin-top:8px;\">Click a location to see its client sites, sourced from the companies cheat sheet.</div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Gross sales, cost of sales &amp; gross margin \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkPLTable\"></table></div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Cash, receivables &amp; payables</h2>\n      <span class=\"section-sub\" id=\"cashAsOf\"></span>\n    </div>\n    <div class=\"trend-row\" id=\"trendRow\"></div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Cash, AR &amp; AP \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkCashTable\"></table></div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Workforce headcount by location</h2>\n      <span class=\"section-sub\" id=\"hcAsOf\"></span>\n    </div>\n    <div class=\"trend-card\" style=\"margin-bottom:14px;\" id=\"hcTrendCard\"></div>\n    <div class=\"section-head\" style=\"margin-top:0;\">\n      <h3 class=\"section-title\" style=\"font-size:15px;\">Biggest headcount changes</h3>\n      <span class=\"section-sub\" id=\"hcMoversSub\"></span>\n    </div>\n    <div id=\"hcMoversWrap\" style=\"margin-bottom:14px;\"></div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Headcount by customer \u2014 last 4 weeks</h3><button type=\"button\" class=\"btn-sm\" id=\"hc-cust-export-btn\" data-table=\"wkCustTable\" style=\"margin-left:auto;\">Export to Excel</button></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkCustTable\"></table></div>\n      <div class=\"form-note\" style=\"margin:0 18px 14px;\">Customer names come straight from the payroll source (Probuild rolls up to Builders First Source; Rollin Coal rolls up to All Truss).</div>\n    </div>\n\n    <div class=\"table-card week-card\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Headcount by manager \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkMgrTable\"></table></div>\n      <div class=\"form-note\" style=\"margin:0 18px 14px;\">Dynamic Capacity Staffing LLC sites roll up to Cach Labor; every other site rolls up to Workforce Strategies.</div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Add an update</h2>\n      <span class=\"section-sub\">Weekly for cash/AR/AP/headcount &middot; each period for P&amp;L by location</span>\n    </div>\n    <div id=\"formHost\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Snapshot history</h2>\n    </div>\n    <div class=\"table-card\" style=\"padding:14px 18px;\">\n      <div class=\"history-list\" id=\"historyList\"></div>\n    </div>\n  </section>\n\n  <footer>\n    Figures sourced from Workforce Strategies LLC P&amp;L by Class and Balance Sheet exports (accrual basis). Location codes reflect QuickBooks class/office assignments.\n  </footer>\n</div></div>\n";
+  var FIN_HTML = "<div class=\"fin-view\"><div class=\"wrap\">\n  <div class=\"week-picker-bar\">\n    <label for=\"weekSelect\" class=\"week-picker-label\">Showing week</label>\n    <select id=\"weekSelect\"></select>\n  </div>\n  <div class=\"week-picker-note\" id=\"weekPickerNote\" style=\"display:none;\"></div>\n\n  <header class=\"top\">\n    <div>\n      <p class=\"brand-eyebrow\">Workforce Strategies LLC &middot; Operations Ledger</p>\n      <h1>Sales, Margin &amp; Cash Tracker</h1>\n    </div>\n    <div class=\"top-meta\">\n      P&amp;L snapshot <br><strong class=\"as-of-date\" id=\"plAsOf\">\u2014</strong><br>\n      <span id=\"snapCount\"></span>\n    </div>\n  </header>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Company at a glance</h2>\n      <span class=\"section-sub\">Change vs. the most recent prior update on file</span>\n    </div>\n    <div class=\"kpi-grid kpi-grid-4 kpi-grid-top\" id=\"kpiGridPL\"></div>\n    <div class=\"kpi-grid kpi-grid-4 kpi-grid-bottom\" id=\"kpiGridCash\" style=\"margin-top:1px;border-radius:0;\"></div>\n    <div class=\"kpi-grid kpi-grid-4 kpi-grid-bottom\" id=\"kpiGridYTD\" style=\"margin-top:1px;\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Biggest gross-profit movers by location</h2>\n      <span class=\"section-sub\" id=\"moversSub\"></span>\n    </div>\n    <div id=\"moversWrap\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Sales, cost of sales &amp; margin by location</h2>\n      <span class=\"section-sub\" id=\"locAsOf\"></span>\n    </div>\n    <div class=\"table-card\">\n      <div class=\"scroll-x\">\n        <table class=\"loc\">\n          <thead>\n            <tr>\n              <th>Location</th>\n              <th>Sales</th>\n              <th>Cost of Sales</th>\n              <th>Gross Profit</th>\n              <th>Margin</th>\n              <th>Headcount</th>\n              <th>GP / Employee</th><th class=\"ytd-col ytd-first\" title=\"Average per week, this calendar year up to the week shown\">YTD Avg. Sales</th><th class=\"ytd-col\" title=\"Average per week, this calendar year up to the week shown\">YTD Avg. Cost of Sales</th><th class=\"ytd-col\" title=\"Average per week, this calendar year up to the week shown\">YTD Avg. Gross Profit</th><th class=\"ytd-col\" title=\"Average per week, this calendar year up to the week shown\">YTD Margin</th><th class=\"ytd-col\" title=\"Average per week, this calendar year up to the week shown\">YTD Avg. Headcount</th>\n            </tr>\n          </thead>\n          <tbody id=\"locBody\"></tbody>\n          <tfoot id=\"locFoot\"></tfoot>\n        </table>\n      </div>\n    </div>\n    <div class=\"form-note\" style=\"margin-top:8px;\">Click a location to see its client sites, sourced from the companies cheat sheet.</div>\n    <div class=\"form-note\" id=\"ytdNote\" style=\"margin-top:4px;\"></div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Gross sales, cost of sales &amp; gross margin \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkPLTable\"></table></div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Cash, receivables &amp; payables</h2>\n      <span class=\"section-sub\" id=\"cashAsOf\"></span>\n    </div>\n    <div class=\"trend-row\" id=\"trendRow\"></div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Cash, AR &amp; AP \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkCashTable\"></table></div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Workforce headcount by location</h2>\n      <span class=\"section-sub\" id=\"hcAsOf\"></span>\n    </div>\n    <div class=\"trend-card\" style=\"margin-bottom:14px;\" id=\"hcTrendCard\"></div>\n    <div class=\"section-head\" style=\"margin-top:0;\">\n      <h3 class=\"section-title\" style=\"font-size:15px;\">Biggest headcount changes</h3>\n      <span class=\"section-sub\" id=\"hcMoversSub\"></span>\n    </div>\n    <div id=\"hcMoversWrap\" style=\"margin-bottom:14px;\"></div>\n\n    <div class=\"table-card week-card\" style=\"margin-top:20px;\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Headcount by customer \u2014 last 4 weeks</h3><button type=\"button\" class=\"btn-sm\" id=\"hc-cust-export-btn\" data-table=\"wkCustTable\" style=\"margin-left:auto;\">Export to Excel</button></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkCustTable\"></table></div>\n      <div class=\"form-note\" style=\"margin:0 18px 14px;\">Customer names come straight from the payroll source (Probuild rolls up to Builders First Source; Rollin Coal rolls up to All Truss).</div>\n    </div>\n\n    <div class=\"table-card week-card\">\n      <div class=\"week-card-head\"><h3 class=\"week-card-title\">Headcount by manager \u2014 last 4 weeks</h3></div>\n      <div class=\"scroll-x\"><table class=\"loc week-grid\" id=\"wkMgrTable\"></table></div>\n      <div class=\"form-note\" style=\"margin:0 18px 14px;\">Dynamic Capacity Staffing LLC sites roll up to Cach Labor; every other site rolls up to Workforce Strategies.</div>\n    </div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Add an update</h2>\n      <span class=\"section-sub\">Weekly for cash/AR/AP/headcount &middot; each period for P&amp;L by location</span>\n    </div>\n    <div id=\"formHost\"></div>\n  </section>\n\n  <section>\n    <div class=\"section-head\">\n      <h2 class=\"section-title\">Snapshot history</h2>\n    </div>\n    <div class=\"table-card\" style=\"padding:14px 18px;\">\n      <div class=\"history-list\" id=\"historyList\"></div>\n    </div>\n  </section>\n\n  <footer>\n    Figures sourced from Workforce Strategies LLC P&amp;L by Class and Balance Sheet exports (accrual basis). Location codes reflect QuickBooks class/office assignments.\n  </footer>\n</div></div>\n";
 
   var MOBILE_HTML = "<div class=\"fin-view fin-mobile\"><div class=\"wrap m-wrap\">\n  <header class=\"m-top\">\n    <p class=\"brand-eyebrow\">Workforce Strategies LLC</p>\n    <h1 class=\"m-h1\">Finance Summary</h1>\n    <div class=\"m-asof\">As of <strong id=\"mAsOf\">—</strong></div>\n  </header>\n\n  <section>\n    <h2 class=\"section-title m-section-title\">Company at a glance</h2>\n    <div class=\"kpi-grid m-kpi-grid\" id=\"mKpiGrid\"></div>\n  </section>\n\n  <section>\n    <h2 class=\"section-title m-section-title\">Gross sales, cost of sales &amp; margin — last 4 weeks</h2>\n    <div class=\"table-card m-table-card\">\n      <div class=\"scroll-x\"><table class=\"loc week-grid m-table\" id=\"mWkPLTable\"></table></div>\n    </div>\n  </section>\n\n  <section>\n    <h2 class=\"section-title m-section-title\">Headcount by customer — last 4 weeks</h2>\n    <div class=\"table-card m-table-card\">\n      <div class=\"scroll-x\"><table class=\"loc week-grid m-table\" id=\"mWkCustTable\"></table></div>\n    </div>\n    <div class=\"form-note\" style=\"margin-top:8px;\">Tap the arrow next to a customer to see the sites rolled up under it.</div>\n  </section>\n\n  <footer class=\"m-footer\">Figures sourced from P&amp;L by Class and payroll exports (accrual basis).</footer>\n</div></div>\n";
 
@@ -2314,7 +2317,32 @@ window.addEventListener("unhandledrejection", function(e){
       { label:"Headcount", value: (v.latestHC ? v.latestHC.headcount.total.toLocaleString("en-US") : "—"), cur:v.latestHC?v.latestHC.headcount.total:null, prev:v.prevHC?v.prevHC.headcount.total:null, label2:hcLabel, neutral:true, isCount:true }
     ];
 
-    return { plTiles:plTiles, cashTiles:cashTiles };
+    // Year-to-date weekly averages: every week in the same calendar year as the week being shown, up to and including it.
+    var ytdTiles = [];
+    if (v.latestPL){
+      var yr = v.latestPL.date.slice(0, 4);
+      var okNum = function(x){ return x !== null && x !== undefined && isFinite(Number(x)); };
+      var plY = v.withPL.filter(function(s){ return s.date.slice(0, 4) === yr && s.company && okNum(s.company.sales) && okNum(s.company.cogs); });
+      if (plY.length){
+        var sumS = 0, sumC = 0;
+        plY.forEach(function(s){ sumS += Number(s.company.sales); sumC += Number(s.company.cogs); });
+        var avgS = sumS / plY.length, avgC = sumC / plY.length, avgG = avgS - avgC;
+        var ytdMargin = margin(sumS, sumC);
+        var hcY = v.withHC.filter(function(s){ return s.date.slice(0, 4) === yr && s.headcount && okNum(s.headcount.total); });
+        var avgHC = hcY.length ? hcY.reduce(function(a, s){ return a + Number(s.headcount.total); }, 0) / hcY.length : null;
+        var span = fmtDate(plY[0].date) + " \u2013 " + fmtDate(plY[plY.length - 1].date);
+        var cap = "latest week vs. YTD average";
+        var wks = function(n){ return n + (n === 1 ? " week" : " weeks"); };
+        ytdTiles = [
+          { label:"YTD Avg. Weekly Sales", value: fmtUSD(avgS), cur:curSales, prev:avgS, label2:cap, note: wks(plY.length) + " \u00b7 " + span },
+          { label:"YTD Avg. Weekly Cost of Sales", value: fmtUSD(avgC), cur:curCogs, prev:avgC, label2:cap, invert:true, note: wks(plY.length) },
+          { label:"YTD Avg. Weekly Gross Profit", value: fmtUSD(avgG), cur:curGP, prev:avgG, label2:cap, note: "YTD margin " + (ytdMargin === null ? "\u2014" : ytdMargin.toFixed(1) + "%") },
+          { label:"YTD Avg. Headcount", value: avgHC === null ? "\u2014" : Math.round(avgHC).toLocaleString("en-US"), cur:(v.latestHC && v.latestHC.headcount ? v.latestHC.headcount.total : null), prev:avgHC, label2:cap, neutral:true, isCount:true, note: hcY.length ? wks(hcY.length) : "" }
+        ];
+      }
+    }
+
+    return { plTiles:plTiles, cashTiles:cashTiles, ytdTiles:ytdTiles };
   }
 
   function tileHTML(t){
@@ -2322,14 +2350,17 @@ window.addEventListener("unhandledrejection", function(e){
     var body = deltaHtml
       ? '<div class="kpi-deltas">' + deltaHtml + '<span class="delta-caption">' + t.label2 + '</span></div>'
       : '<div class="kpi-deltas"><span class="kpi-empty">First update on file</span></div>';
+    var noteHtml = t.note ? '<span class="delta-caption" style="display:block;margin-top:6px;">' + t.note + '</span>' : "";
     return '<div class="kpi-tile"><span class="kpi-label">' + t.label + '</span>' +
-      '<span class="kpi-value">' + t.value + '</span>' + body + '</div>';
+      '<span class="kpi-value">' + t.value + '</span>' + body + noteHtml + '</div>';
   }
 
   function renderKPIs(v){
     var tiles = computeKPITiles(v);
     document.getElementById("kpiGridPL").innerHTML = tiles.plTiles.map(tileHTML).join("");
     document.getElementById("kpiGridCash").innerHTML = tiles.cashTiles.map(tileHTML).join("");
+    var ytdEl = document.getElementById("kpiGridYTD");
+    if (ytdEl){ ytdEl.innerHTML = tiles.ytdTiles.map(tileHTML).join(""); ytdEl.style.display = tiles.ytdTiles.length ? "" : "none"; }
     document.getElementById("plAsOf").textContent = v.latestPL ? fmtDate(v.latestPL.date) : "—";
     document.getElementById("snapCount").textContent = snapshots.length + (snapshots.length === 1 ? " snapshot recorded" : " snapshots recorded");
   }
@@ -2623,12 +2654,42 @@ window.addEventListener("unhandledrejection", function(e){
   }
 
   /* ---------------- render: location table ---------------- */
+  /* ---------------- year-to-date weekly averages ---------------- */
+  var fmtAvgCount = function(x){ return (typeof x === "number" && isFinite(x)) ? x.toLocaleString("en-US", { minimumFractionDigits:1, maximumFractionDigits:1 }) : "\u2014"; };
+  function computeYTD(v){
+    if (!v.latestPL) return null;
+    var yr = v.latestPL.date.slice(0, 4);
+    var ok = function(x){ return x !== null && x !== undefined && isFinite(Number(x)); };
+    var plW = v.withPL.filter(function(s){ return s.date.slice(0, 4) === yr && s.company && ok(s.company.sales) && ok(s.company.cogs); });
+    var y = { n: plW.length, sumS: 0, sumC: 0, st: {}, of: {}, hcN: 0, hcTot: 0, hcSt: {}, hcOf: {}, hcCust: {}, cash: {} };
+    plW.forEach(function(s){
+      y.sumS += Number(s.company.sales); y.sumC += Number(s.company.cogs);
+      (s.states || []).forEach(function(r){ var a = y.st[r.state] = y.st[r.state] || { s: 0, c: 0 }; a.s += Number(r.sales) || 0; a.c += Number(r.cogs) || 0; });
+      (s.offices || []).forEach(function(r){ var a = y.of[r.code] = y.of[r.code] || { s: 0, c: 0 }; a.s += Number(r.sales) || 0; a.c += Number(r.cogs) || 0; });
+    });
+    var hcW = v.withHC.filter(function(s){ return s.date.slice(0, 4) === yr && s.headcount && ok(s.headcount.total); });
+    y.hcN = hcW.length;
+    hcW.forEach(function(s){
+      y.hcTot += Number(s.headcount.total);
+      (s.headcount.states || []).forEach(function(r){ y.hcSt[r.state] = (y.hcSt[r.state] || 0) + (Number(r.count) || 0); });
+      (s.headcount.offices || []).forEach(function(r){ y.hcOf[r.code] = (y.hcOf[r.code] || 0) + (Number(r.count) || 0); });
+      (s.headcount.customers || []).forEach(function(r){ y.hcCust[r.name] = (y.hcCust[r.name] || 0) + (Number(r.count) || 0); });
+    });
+    ["cash", "ar", "ap"].forEach(function(k){
+      var ws = v.withCash.filter(function(s){ return s.date.slice(0, 4) === yr && ok(s[k]); });
+      y.cash[k] = ws.length ? ws.reduce(function(a, s){ return a + Number(s[k]); }, 0) / ws.length : null;
+    });
+    y.from = plW.length ? plW[0].date : null;
+    y.to = plW.length ? plW[plW.length - 1].date : null;
+    return y;
+  }
+
   function renderLocations(v){
     document.getElementById("locAsOf").textContent = v.latestPL ? "As of " + fmtDate(v.latestPL.date) : "";
     var body = document.getElementById("locBody");
     var foot = document.getElementById("locFoot");
     if (!v.latestPL){
-      body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);font-family:\'Public Sans\',sans-serif;">No P&amp;L-by-location data yet.</td></tr>';
+      body.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--muted);font-family:\'Public Sans\',sans-serif;">No P&amp;L-by-location data yet.</td></tr>';
       foot.innerHTML = "";
       return;
     }
@@ -2650,6 +2711,16 @@ window.addEventListener("unhandledrejection", function(e){
       });
     }
 
+    var ytd = computeYTD(v);
+    var ytdCells = function(a, hcSum){
+      if (!ytd || !ytd.n) return '<td class="ytd-col ytd-first">\u2014</td><td class="ytd-col">\u2014</td><td class="ytd-col">\u2014</td><td class="ytd-col">\u2014</td><td class="ytd-col">\u2014</td>';
+      a = a || { s: 0, c: 0 };
+      var m = margin(a.s, a.c);
+      return '<td class="ytd-col ytd-first">' + fmtUSD(a.s / ytd.n) + '</td><td class="ytd-col">' + fmtUSD(a.c / ytd.n) + '</td><td class="ytd-col">' + fmtUSD((a.s - a.c) / ytd.n) + '</td>' +
+        '<td class="ytd-col">' + (m === null ? "\u2014" : m.toFixed(1) + "%") + '</td><td class="ytd-col">' + (ytd.hcN && hcSum !== undefined ? fmtAvgCount(hcSum / ytd.hcN) : "\u2014") + '</td>';
+    };
+    var ytdNoteEl = document.getElementById("ytdNote");
+    if (ytdNoteEl) ytdNoteEl.textContent = (ytd && ytd.n) ? "YTD columns: average per week across " + ytd.n + " week" + (ytd.n === 1 ? "" : "s") + " (" + fmtDate(ytd.from) + " \u2013 " + fmtDate(ytd.to) + "), counting a week with no activity at a location as zero." : "";
     var states = v.latestPL.states.slice().sort(function(a,b){ return b.sales - a.sales; });
     var maxSales = Math.max.apply(null, states.map(function(s){ return s.sales; }));
 
@@ -2689,6 +2760,7 @@ window.addEventListener("unhandledrejection", function(e){
         '<td><span class="margin-chip ' + chipCls + '">' + (gm===null?"—":gm.toFixed(1)+"%") + '</span>' + deltaRow + '</td>' +
         '<td class="hc-num">' + (hc ? hc.toLocaleString("en-US") : "—") + '</td>' +
         '<td>' + (gpPerEmp===null?"—":fmtUSD(gpPerEmp)) + '</td>' +
+        ytdCells(ytd && ytd.st[s.state], ytd ? (ytd.hcSt[s.state] || 0) : undefined) +
         '</tr>';
 
       if (hasOffices){
@@ -2709,6 +2781,7 @@ window.addEventListener("unhandledrejection", function(e){
             '<td><span class="margin-chip ' + oChip + '">' + (oGm===null?"—":oGm.toFixed(1)+"%") + '</span></td>' +
             '<td class="hc-num">' + (oHc ? oHc.toLocaleString("en-US") : "—") + '</td>' +
             '<td>' + (oGpPerEmp===null?"—":fmtUSD(oGpPerEmp)) + '</td>' +
+            ytdCells(ytd && ytd.of[o.code], ytd ? (ytd.hcOf[o.code] || 0) : undefined) +
             '</tr>';
         });
       }
@@ -2730,7 +2803,8 @@ window.addEventListener("unhandledrejection", function(e){
     var totalGM = margin(totalSales, totalCogs);
     var totalGpPerEmp = totalHC ? totalGP / totalHC : null;
     foot.innerHTML = '<tr><td>Total</td><td>' + fmtUSD(totalSales) + '</td><td>' + fmtUSD(totalCogs) + '</td><td>' + fmtUSD(totalGP) + '</td><td>' + (totalGM===null?"—":totalGM.toFixed(1)+"%") + '</td>' +
-      '<td class="hc-num">' + (totalHC ? totalHC.toLocaleString("en-US") : "—") + '</td><td>' + (totalGpPerEmp===null?"—":fmtUSD(totalGpPerEmp)) + '</td></tr>';
+      '<td class="hc-num">' + (totalHC ? totalHC.toLocaleString("en-US") : "—") + '</td><td>' + (totalGpPerEmp===null?"—":fmtUSD(totalGpPerEmp)) + '</td>' +
+      ytdCells(ytd ? { s: ytd.sumS, c: ytd.sumC } : null, ytd ? ytd.hcTot : undefined) + '</tr>';
   }
 
   /* ---------------- render: trend mini charts ---------------- */
@@ -2887,6 +2961,7 @@ window.addEventListener("unhandledrejection", function(e){
       cols.map(function(c){ return '<th data-date="' + escapeHtml(String(c)) + '">' + escapeHtml(fmtWeekCol(c)) + '</th>'; }).join("") +
       (opts.totalCol ? '<th>Total</th>' : "") +
       (opts.wowCols ? '<th>WoW Change ($)</th><th>WoW Change (%)</th>' : "") +
+      (opts.avgLabel ? '<th class="ytd-col ytd-first" title="Average per week, this calendar year up to the week shown">' + escapeHtml(opts.avgLabel) + '</th>' : "") +
       '</tr></thead>';
 
     var colSums = cols.map(function(){ return 0; });
@@ -2913,6 +2988,7 @@ window.addEventListener("unhandledrejection", function(e){
           extra += "<td>—</td><td>—</td>";
         }
       }
+      if (opts.avgLabel) extra += '<td class="ytd-col ytd-first">' + ((typeof r.avg === "number" && isFinite(r.avg)) ? (r.avgFmt || opts.avgFmt || r.fmt || opts.fmt || fmtUSD)(r.avg) : "\u2014") + '</td>';
       return '<tr' + (r.isTotal ? ' class="total-row"' : '') + '><td class="row-label">' + escapeHtml(r.label) + "</td>" + cellsHtml + extra + "</tr>";
     });
 
@@ -2922,30 +2998,32 @@ window.addEventListener("unhandledrejection", function(e){
       var grand = colSums.reduce(function(a,b){ return a + b; }, 0);
       footHtml = '<tr class="total-row"><td class="row-label">Total</td>' + totalCells +
         (opts.totalCol ? "<td>" + (opts.fmtTotal ? opts.fmtTotal(grand) : grand.toLocaleString("en-US")) + "</td>" : "") +
-        (opts.wowCols ? "<td></td><td></td>" : "") + "</tr>";
+        (opts.wowCols ? "<td></td><td></td>" : "") +
+        (opts.avgLabel ? '<td class="ytd-col ytd-first">' + ((typeof opts.avgTotal === "number" && isFinite(opts.avgTotal)) ? (opts.avgFmt || opts.fmt || fmtUSD)(opts.avgTotal) : "\u2014") + '</td>' : "") + "</tr>";
     }
 
     el.innerHTML = thead + "<tbody>" + bodyRows.join("") + footHtml + "</tbody>";
   }
 
   function renderRolling4Week(v){
+    var ytd = computeYTD(v);
     var cashWeeks = v.withCash.slice(-4);
     var cashCols = cashWeeks.map(function(s){ return s.date; });
     renderWeekTable("wkCashTable", cashCols, "Metric", [
-      { label:"Cash Balance", values: cashWeeks.map(function(s){ return s.cash; }) },
-      { label:"Accounts Receivable", values: cashWeeks.map(function(s){ return s.ar; }) },
-      { label:"Accounts Payable", values: cashWeeks.map(function(s){ return s.ap; }) }
-    ], { fmt:fmtUSD, wowCols:true });
+      { label:"Cash Balance", values: cashWeeks.map(function(s){ return s.cash; }), avg: ytd ? ytd.cash.cash : null },
+      { label:"Accounts Receivable", values: cashWeeks.map(function(s){ return s.ar; }), avg: ytd ? ytd.cash.ar : null },
+      { label:"Accounts Payable", values: cashWeeks.map(function(s){ return s.ap; }), avg: ytd ? ytd.cash.ap : null }
+    ], { fmt:fmtUSD, wowCols:true, avgLabel:"YTD Avg." });
 
     var plWeeks = v.withPL.slice(-4);
     var plCols = plWeeks.map(function(s){ return s.date; });
     var pctFmt = function(x){ return (x===null||x===undefined) ? "—" : x.toFixed(1)+"%"; };
     renderWeekTable("wkPLTable", plCols, "Metric", [
-      { label:"Gross Sales", values: plWeeks.map(function(s){ return s.company.sales; }) },
-      { label:"Cost of Sales", values: plWeeks.map(function(s){ return s.company.cogs; }) },
-      { label:"Gross Margin ($)", values: plWeeks.map(function(s){ return s.company.sales - s.company.cogs; }) },
-      { label:"Gross Margin (%)", values: plWeeks.map(function(s){ return margin(s.company.sales, s.company.cogs); }), fmt:pctFmt }
-    ], { fmt:fmtUSD });
+      { label:"Gross Sales", values: plWeeks.map(function(s){ return s.company.sales; }), avg: (ytd && ytd.n) ? ytd.sumS / ytd.n : null },
+      { label:"Cost of Sales", values: plWeeks.map(function(s){ return s.company.cogs; }), avg: (ytd && ytd.n) ? ytd.sumC / ytd.n : null },
+      { label:"Gross Margin ($)", values: plWeeks.map(function(s){ return s.company.sales - s.company.cogs; }), avg: (ytd && ytd.n) ? (ytd.sumS - ytd.sumC) / ytd.n : null },
+      { label:"Gross Margin (%)", values: plWeeks.map(function(s){ return margin(s.company.sales, s.company.cogs); }), fmt:pctFmt, avg: (ytd && ytd.n) ? margin(ytd.sumS, ytd.sumC) : null }
+    ], { fmt:fmtUSD, avgLabel:"YTD Avg." });
 
     var hcWeeks = v.withHC.slice(-4);
     var hcCols = hcWeeks.map(function(s){ return s.date; });
@@ -2963,10 +3041,10 @@ window.addEventListener("unhandledrejection", function(e){
         var match = (s.headcount.customers || []).filter(function(c){ return c.name === name; });
         return match.length ? match[0].count : 0;
       });
-      return { label:name, values:values, fmt:countFmt };
+      return { label:name, values:values, fmt:countFmt, avg: (ytd && ytd.hcN) ? (ytd.hcCust[name] || 0) / ytd.hcN : null };
     }).filter(function(r){ return r.values.some(function(x){ return x > 0; }); })
       .sort(function(a,b){ return b.values[b.values.length-1] - a.values[a.values.length-1]; });
-    renderWeekTable("wkCustTable", hcCols, "Customer", custRows, { fmt:countFmt, totalCol:true, totalRow:true });
+    renderWeekTable("wkCustTable", hcCols, "Customer", custRows, { fmt:countFmt, totalCol:true, totalRow:true, avgLabel:"YTD Avg.", avgFmt:fmtAvgCount, avgTotal: (ytd && ytd.hcN) ? ytd.hcTot / ytd.hcN : null });
 
     var mgrRows = ["Cach Labor", "Workforce Strategies"].map(function(name){
       var values = hcWeeks.map(function(s){
