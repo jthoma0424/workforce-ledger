@@ -1194,6 +1194,7 @@
         <button class="pill" type="button" data-section="paytools">Payroll tools</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
+        <button class="pill admin-only" type="button" data-section="backfill" hidden>Backfill</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
         <button class="pill" type="button" data-section="mobile">Mobile summary</button>
       </div>
@@ -1993,6 +1994,85 @@
                 </table>
               </div>
               <div class="panel-sub" style="margin-top:12px;">A QuickBooks login stays valid as long as it keeps being used (about 100 days idle). The hourly bank refresh keeps every connected company&rsquo;s login alive; a company that shows &ldquo;expires soon&rdquo; just needs Reconnect.</div>
+            </section>
+          </div>
+        </div>
+
+
+        <div class="view" id="view-backfill" hidden>
+          <div class="panel-row" style="grid-template-columns:1fr;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">1. Payroll history &mdash; sales, costs and headcount for past weeks</div>
+                  <div class="panel-sub">Choose your master <strong>&ldquo;Staffing Company Data 2026&rdquo;</strong> workbook (the one with a tab for each week). The site reads its <strong>PayrollData</strong> and <strong>FSG Commission</strong> tabs, which already hold every location&rsquo;s sales, wages, taxes, workers comp and number of employees for each week, and fills in the weeks the database doesn&rsquo;t have yet. That is what drives the whole-year trends, headcount by customer / manager / office / state, and Payroll &amp; commissions. Nothing is saved until you review the weeks and click Save.</div>
+                </div>
+              </div>
+              <div class="upl-row">
+                <div class="crud-field">
+                  <label for="bf-pay-file">Master workbook (.xlsx)</label>
+                  <input type="file" id="bf-pay-file" accept=".xlsx,.xlsm">
+                </div>
+                <div class="crud-field" style="align-self:flex-end;">
+                  <button type="button" class="btn-primary" id="bf-pay-read" style="width:auto;">Read workbook</button>
+                </div>
+              </div>
+              <div class="login-msg err" id="bf-pay-err" style="display:none; margin-top:12px;"></div>
+              <div id="bf-pay-warn" style="display:none; margin-top:12px; color:var(--text-secondary); font-size:13px;"></div>
+              <div id="bf-pay-preview" hidden style="margin-top:14px;">
+                <div class="kpi-grid" id="bf-pay-kpis"></div>
+                <label style="display:flex; gap:8px; align-items:center; margin-top:12px; font-size:13px;"><input type="checkbox" id="bf-pay-overwrite"> Also overwrite weeks that are already in the database (otherwise those weeks are left exactly as they are)</label>
+                <div class="table-scroll" style="margin-top:12px; max-height:460px; overflow:auto;">
+                  <table class="data-table" id="bf-pay-table">
+                    <thead><tr><th style="width:34px;"><input type="checkbox" id="bf-pay-all" title="Select / clear all"></th><th>Check date</th><th>Week ending</th><th class="num-col">Locations</th><th class="num-col">Sales</th><th class="num-col">Wages</th><th class="num-col">Headcount</th><th class="num-col">FSG rows</th><th>In database now</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+                <div class="row-actions" style="margin-top:12px;">
+                  <button type="button" class="btn-primary" id="bf-pay-save">Save selected weeks</button>
+                  <span id="bf-pay-status" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">2. Bank balances, cash, AR and AP &mdash; straight from QuickBooks</div>
+                  <div class="panel-sub">Pulls the Workforce Strategies balance sheet for every Saturday in the range (run as of the Sunday after, the same way the weekly step does) and fills in cash, receivables, payables and the bank accounts for each past week. Needs Workforce Strategies connected in Settings. Nothing is saved until you review it.</div>
+                </div>
+              </div>
+              <div class="upl-row">
+                <div class="crud-field">
+                  <label for="bf-bs-from">From (Saturday)</label>
+                  <input type="date" id="bf-bs-from">
+                </div>
+                <div class="crud-field">
+                  <label for="bf-bs-to">To (Saturday)</label>
+                  <input type="date" id="bf-bs-to">
+                </div>
+              </div>
+              <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:13px;"><input type="checkbox" id="bf-bs-missing" checked> Only weeks that don&rsquo;t have bank accounts saved yet</label>
+              <div class="row-actions" style="margin-top:10px;">
+                <button type="button" class="btn-primary" id="bf-bs-run">Get balance sheets from QuickBooks</button>
+                <button type="button" class="btn-sm" id="bf-bs-stop" hidden>Stop</button>
+                <span id="bf-bs-progress" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
+              </div>
+              <div class="login-msg err" id="bf-bs-err" style="display:none; margin-top:12px;"></div>
+              <div id="bf-bs-preview" hidden style="margin-top:14px;">
+                <div class="table-scroll" style="max-height:460px; overflow:auto;">
+                  <table class="data-table" id="bf-bs-table">
+                    <thead><tr><th style="width:34px;"><input type="checkbox" id="bf-bs-all" title="Select / clear all"></th><th>Saturday</th><th class="num-col">Cash</th><th class="num-col">AR</th><th class="num-col">AP</th><th class="num-col">Bank accounts</th><th>Saved now</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+                <div class="row-actions" style="margin-top:12px;">
+                  <button type="button" class="btn-primary" id="bf-bs-save">Save selected weeks</button>
+                  <span id="bf-bs-status" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
+                </div>
+              </div>
             </section>
           </div>
         </div>
@@ -3500,8 +3580,374 @@ window.addEventListener("unhandledrejection", function(e){
     }
   });
 
+
+  // ====================================================================
+  // Backfill: past weeks from the master workbook + QuickBooks balance sheets
+  // ====================================================================
+  var bfInited = false, bfPay = null, bfPayExisting = {}, bfBs = [], bfBsStop = false, bfBusy = false;
+  function bfSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function bfEl(id){ return document.getElementById(id); }
+  function bfN(v){
+    if(v === null || v === undefined || v === "") return null;
+    var n = (typeof v === "number") ? v : parseFloat(String(v).replace(/[$,\s]/g, ""));
+    return isFinite(n) ? n : null;
+  }
+  function bfHdr(row){
+    var m = {};
+    (row || []).forEach(function(h, i){
+      if(h === null || h === undefined) return;
+      var k = String(h).trim().toLowerCase().replace(/[^a-z0-9#%]+/g, "");
+      if(k && m[k] === undefined) m[k] = i;
+    });
+    return m;
+  }
+  function bfShowErr(id, msg){ var el = bfEl(id); el.textContent = msg || ""; el.style.display = msg ? "block" : "none"; }
+  function bfLastSaturday(){
+    var d = new Date(); d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 1) % 7));   // Saturday on or before today
+    return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
+  }
+  function bfInit(){
+    if(bfInited) return;
+    bfInited = true;
+    bfEl("bf-pay-read").addEventListener("click", bfPayRead);
+    bfEl("bf-pay-save").addEventListener("click", bfPaySave);
+    bfEl("bf-pay-overwrite").addEventListener("change", function(){ bfPayDefaults(); bfPayRender(); });
+    bfEl("bf-pay-all").addEventListener("change", function(){
+      var on = bfEl("bf-pay-all").checked;
+      if(bfPay) Object.keys(bfPay.weeks).forEach(function(k){ bfPay.weeks[k].selected = on; });
+      bfPayRender();
+    });
+    bfEl("bf-bs-run").addEventListener("click", bfBsRun);
+    bfEl("bf-bs-stop").addEventListener("click", function(){ bfBsStop = true; bfEl("bf-bs-progress").textContent = "Stopping after this week…"; });
+    bfEl("bf-bs-save").addEventListener("click", bfBsSave);
+    bfEl("bf-bs-all").addEventListener("change", function(){
+      var on = bfEl("bf-bs-all").checked;
+      bfBs.forEach(function(r){ if(!r.error) r.selected = on; });
+      bfBsRender();
+    });
+    bfEl("bf-bs-from").value = "2026-01-03";
+    bfEl("bf-bs-to").value = bfLastSaturday();
+  }
+
+  // ---- 1) payroll history from the master workbook ----
+  async function bfPayRead(){
+    var btn = bfEl("bf-pay-read");
+    bfShowErr("bf-pay-err", ""); bfEl("bf-pay-warn").style.display = "none"; bfEl("bf-pay-preview").hidden = true;
+    bfPay = null;
+    try{
+      var f = bfEl("bf-pay-file").files[0];
+      if(!f) throw new Error("Choose the master Staffing Company Data workbook first.");
+      btn.disabled = true; btn.textContent = "Reading… (a few seconds)";
+      await new Promise(function(r){ setTimeout(r, 30); });   // let the button repaint
+      var buf = await f.arrayBuffer();
+      var wb = XLSX.read(buf, { type: "array", cellDates: true, sheets: ["PayrollData", "FSG Commission"] });
+      var wsP = wb.Sheets["PayrollData"], wsF = wb.Sheets["FSG Commission"];
+      if(!wsP) throw new Error("That workbook has no “PayrollData” tab. Choose the master Staffing Company Data workbook.");
+      var pRows = XLSX.utils.sheet_to_json(wsP, { header: 1, raw: true, defval: null });
+      var fRows = wsF ? XLSX.utils.sheet_to_json(wsF, { header: 1, raw: true, defval: null }) : [];
+      var ph = bfHdr(pRows[0]);
+      ["company", "staffinglocation", "checkdate", "sales", "wages", "payrolltaxes", "workerscomp"].forEach(function(k){
+        if(ph[k] === undefined) throw new Error("The PayrollData tab is missing the “" + k + "” column.");
+      });
+      var warnings = [], weeks = {};
+      function wk(cd){ return weeks[cd] || (weeks[cd] = { check_date: cd, payroll: {}, fsg: {}, selected: false }); }
+      var merged = 0;
+      for(var i = 1; i < pRows.length; i++){
+        var r = pRows[i];
+        if(!r || !r[ph.company] || !r[ph.staffinglocation]) continue;
+        var cd = xlDateIso(r[ph.checkdate]);
+        if(!cd) continue;
+        var company = String(r[ph.company]).trim(), loc = String(r[ph.staffinglocation]).trim();
+        var sales = bfN(r[ph.sales]);
+        var wages = round2(bfN(r[ph.wages])), taxes = round2(bfN(r[ph.payrolltaxes])), wc = round2(bfN(r[ph.workerscomp]));
+        var cl = round2(ph.contractlabor !== undefined ? bfN(r[ph.contractlabor]) : 0);
+        var comm = round2(ph.commissions !== undefined ? bfN(r[ph.commissions]) : 0);
+        var hc = ph["#employees"] !== undefined ? bfN(r[ph["#employees"]]) : null;
+        var row = {
+          id: payrollRowId(cd, company, loc),
+          company: company, customer: ph.customer !== undefined && r[ph.customer] ? String(r[ph.customer]).trim() : loc,
+          staffing_location: loc, state: ph.state !== undefined && r[ph.state] ? String(r[ph.state]).trim() : null,
+          check_date: cd, sales: sales === null ? null : round2(sales), wages: wages, payroll_taxes: taxes,
+          contract_labor: cl, workers_comp: wc, commissions: comm, total_payroll_cost: 0, gross_profit: null,
+          headcount: hc === null ? (wages === 0 ? 0 : null) : Math.round(hc)   // no one paid at that location that week (contract labor only) = 0 people, same as the weekly upload
+        };
+        var w = wk(cd);
+        var prev = w.payroll[row.id];
+        if(prev){   // same location listed twice in a week: add them together instead of failing the save
+          merged++;
+          ["wages", "payroll_taxes", "contract_labor", "workers_comp", "commissions"].forEach(function(k){ prev[k] = round2(prev[k] + row[k]); });
+          if(row.sales !== null) prev.sales = round2((prev.sales || 0) + row.sales);
+          if(row.headcount !== null) prev.headcount = (prev.headcount || 0) + row.headcount;
+        } else w.payroll[row.id] = row;
+      }
+      var fh = bfHdr(fRows[0] || []);
+      if(fRows.length && fh.staffinglocation !== undefined && fh.checkdate !== undefined){
+        for(var j = 1; j < fRows.length; j++){
+          var q = fRows[j];
+          if(!q || !q[fh.company] || !q[fh.staffinglocation]) continue;
+          var fcd = xlDateIso(q[fh.checkdate]);
+          if(!fcd) continue;
+          var fco = String(q[fh.company]).trim(), floc = String(q[fh.staffinglocation]).trim();
+          var fs = bfN(q[fh.sales]);
+          var fv = function(k){ return fh[k] !== undefined ? bfN(q[fh[k]]) : null; };
+          var frow = {
+            id: fsgRowId(fcd, floc), staffing_location: floc, company: fco,
+            state: fh.state !== undefined && q[fh.state] ? String(q[fh.state]).trim() : null, check_date: fcd,
+            sales: fs === null ? null : round2(fs), gross_profit: fv("grossprofit") === null ? null : round2(fv("grossprofit")),
+            fsg_commission: fv("fsgcommission") === null ? null : round2(fv("fsgcommission")),
+            owed_to_s4l: fv("owedtos4l") === null ? null : round2(fv("owedtos4l")),
+            wages: round2(fv("wages")), payroll_taxes: round2(fv("payrolltaxes")), contract_labor: round2(fv("contractlabor")),
+            workers_comp: round2(fv("workerscomp")), four_ward: round2(fv("4ward"))
+          };
+          wk(fcd).fsg[frow.id] = frow;
+        }
+      }
+      // totals the database works out itself are filled in here too (the database recalculates gross profit on save)
+      Object.keys(weeks).forEach(function(cd){
+        Object.keys(weeks[cd].payroll).forEach(function(id){
+          var p = weeks[cd].payroll[id];
+          p.total_payroll_cost = round2(p.wages + p.payroll_taxes + p.contract_labor + p.workers_comp + p.commissions);
+          p.gross_profit = p.sales === null ? null : round2(p.sales - p.total_payroll_cost);
+        });
+      });
+      var dates = Object.keys(weeks).sort();
+      if(!dates.length) throw new Error("No weekly rows were found on the PayrollData tab.");
+      if(merged) warnings.push(merged + " location(s) were listed twice in the same week; their amounts were added together.");
+
+      // which weeks does the database already have?
+      bfPayExisting = {};
+      var ex = await fetchAllRows("payroll_data", "check_date,headcount", function(q){ return q.gte("check_date", dates[0]).lte("check_date", dates[dates.length - 1]); });
+      ex.forEach(function(r){
+        var e = bfPayExisting[r.check_date] || (bfPayExisting[r.check_date] = { rows: 0, hc: 0 });
+        e.rows++; if(r.headcount !== null && r.headcount !== undefined) e.hc++;
+      });
+
+      // locations the site doesn't know yet (harmless, but worth a look)
+      try{
+        var ref = await loadUplRefData();
+        var known = {}; (ref.locations || []).forEach(function(l){ known[String(l.staffing_location || "").trim().toLowerCase()] = true; });
+        var unk = {};
+        dates.forEach(function(cd){ Object.keys(weeks[cd].payroll).forEach(function(id){ var p = weeks[cd].payroll[id]; if(!known[p.staffing_location.toLowerCase()]) unk[p.staffing_location] = true; }); });
+        var ul = Object.keys(unk);
+        if(ul.length) warnings.push(ul.length + " location(s) in the workbook aren’t on the site’s staffing locations list: " + ul.slice(0, 12).join(", ") + (ul.length > 12 ? "…" : "") + ". They will still be saved; add them under Weekly update › locations if you want them to appear in the upload lists.");
+      }catch(e){}
+      var noHc = 0; dates.forEach(function(cd){ Object.keys(weeks[cd].payroll).forEach(function(id){ var p = weeks[cd].payroll[id]; if(p.headcount === null && p.company !== "All Truss LLC" && p.staffing_location !== "Workforce Strategies") noHc++; }); });
+      if(noHc) warnings.push(noHc + " row(s) were paid wages but have no #Employees figure. Their headcount stays blank, and a week with a blank row falls back to the headcount already saved for it.");
+
+      bfPay = { weeks: weeks, dates: dates, warnings: warnings };
+      bfPayDefaults();
+      bfPayRender();
+      bfEl("bf-pay-preview").hidden = false;
+    }catch(err){
+      bfShowErr("bf-pay-err", (err && err.message) || "Couldn't read that workbook.");
+    }finally{
+      btn.disabled = false; btn.textContent = "Read workbook";
+    }
+  }
+  function bfPayDefaults(){
+    if(!bfPay) return;
+    var ow = bfEl("bf-pay-overwrite").checked;
+    bfPay.dates.forEach(function(cd){ bfPay.weeks[cd].selected = ow || !bfPayExisting[cd]; });
+  }
+  function bfPayRender(){
+    if(!bfPay) return;
+    var tb = bfEl("bf-pay-table").querySelector("tbody");
+    tb.innerHTML = "";
+    var totRows = 0, totSales = 0, nNew = 0, nSel = 0;
+    bfPay.dates.forEach(function(cd){
+      var w = bfPay.weeks[cd], rows = Object.keys(w.payroll).map(function(id){ return w.payroll[id]; });
+      var sales = 0, wages = 0, hc = 0, anyHc = false;
+      rows.forEach(function(p){ sales += p.sales || 0; wages += p.wages; if(p.headcount !== null){ hc += p.headcount; anyHc = true; } });
+      totRows += rows.length; totSales += sales;
+      var ex = bfPayExisting[cd];
+      if(!ex) nNew++;
+      if(w.selected) nSel++;
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td><input type="checkbox" data-cd="' + cd + '"' + (w.selected ? " checked" : "") + '></td>' +
+        '<td>' + escHtml(fmtDateFull(cd)) + '</td><td>' + escHtml(fmtDateFull(isoAddDays(cd, -6))) + '</td>' +
+        '<td class="num-col num">' + rows.length + '</td><td class="num-col num">' + fmtUSD(sales) + '</td><td class="num-col num">' + fmtUSD(wages) + '</td>' +
+        '<td class="num-col num">' + (anyHc ? hc : "—") + '</td><td class="num-col num">' + Object.keys(w.fsg).length + '</td>' +
+        '<td>' + (ex ? escHtml(ex.rows + " rows saved" + (ex.hc < ex.rows ? " (headcount missing on " + (ex.rows - ex.hc) + ")" : "")) : '<span style="color:var(--good);">Not there yet</span>') + '</td>';
+      tr.querySelector("input").addEventListener("change", function(e){ w.selected = e.target.checked; bfPayCount(); });
+      tb.appendChild(tr);
+    });
+    var kp = bfEl("bf-pay-kpis"); kp.innerHTML = "";
+    kp.appendChild(kpiTile("Weeks in the workbook", String(bfPay.dates.length), null));
+    kp.appendChild(kpiTile("Weeks not in the database yet", String(nNew), null));
+    kp.appendChild(kpiTile("Location rows", String(totRows), null));
+    kp.appendChild(kpiTile("Sales in those weeks", fmtUSD(totSales), null));
+    var wEl = bfEl("bf-pay-warn");
+    if(bfPay.warnings.length){ wEl.innerHTML = bfPay.warnings.map(function(t){ return "<div>⚠ " + escHtml(t) + "</div>"; }).join(""); wEl.style.display = "block"; }
+    else wEl.style.display = "none";
+    bfPayCount();
+  }
+  function bfPayCount(){
+    var n = 0; if(bfPay) bfPay.dates.forEach(function(cd){ if(bfPay.weeks[cd].selected) n++; });
+    bfEl("bf-pay-save").textContent = "Save " + n + " selected week" + (n === 1 ? "" : "s");
+    bfEl("bf-pay-save").disabled = !n;
+  }
+  async function bfUpsertChunks(table, rows, dropHeadcountOnError){
+    for(var i = 0; i < rows.length; i += 200){
+      var chunk = rows.slice(i, i + 200);
+      var res = await sb.from(table).upsert(chunk, { onConflict: "id" });
+      if(res.error && dropHeadcountOnError && /headcount/i.test(res.error.message || "")){
+        res = await sb.from(table).upsert(chunk.map(function(r){ var c = Object.assign({}, r); delete c.headcount; return c; }), { onConflict: "id" });
+      }
+      if(res.error) throw res.error;
+    }
+  }
+  async function bfPaySave(){
+    if(!bfPay || bfBusy) return;
+    var statusEl = bfEl("bf-pay-status"), btn = bfEl("bf-pay-save");
+    var picked = bfPay.dates.filter(function(cd){ return bfPay.weeks[cd].selected; });
+    if(!picked.length) return;
+    bfBusy = true; btn.disabled = true; statusEl.style.color = "var(--text-secondary)";
+    var done = 0, rowsSaved = 0;
+    try{
+      for(var i = 0; i < picked.length; i++){
+        var w = bfPay.weeks[picked[i]];
+        statusEl.textContent = "Saving week " + (i + 1) + " of " + picked.length + " (" + fmtDateFull(picked[i]) + ")…";
+        var pr = Object.keys(w.payroll).map(function(id){ return w.payroll[id]; });
+        var fr = Object.keys(w.fsg).map(function(id){ return w.fsg[id]; });
+        await bfUpsertChunks("payroll_data", pr, true);
+        if(fr.length) await bfUpsertChunks("fsg_commission", fr, false);
+        done++; rowsSaved += pr.length;
+        bfPayExisting[picked[i]] = { rows: pr.length, hc: pr.filter(function(p){ return p.headcount !== null; }).length };
+      }
+      statusEl.textContent = "Saved " + done + " week(s), " + rowsSaved + " payroll rows. Finance overview, Payroll & commissions and headcount now include them.";
+      statusEl.style.color = "var(--good)";
+      bfPayRender();
+      refreshPayroll();
+      try{ var rows = await fetchFinRows(); notifyFin(rows); }catch(e){ console.error(e); }
+    }catch(err){
+      statusEl.textContent = "Stopped after " + done + " week(s) — couldn't save: " + ((err && err.message) || "unknown error") + ". Nothing is lost: run Save again and it picks up where it left off (weeks already saved are simply overwritten with the same numbers).";
+      statusEl.style.color = "var(--critical)";
+    }finally{
+      bfBusy = false; bfPayCount();
+    }
+  }
+
+  // ---- 2) balance sheets from QuickBooks ----
+  function bfSaturdays(from, to){
+    var out = [], d = from;
+    var dow = new Date(d + "T00:00:00Z").getUTCDay();
+    if(dow !== 6) d = isoAddDays(d, (6 - dow + 7) % 7);   // first Saturday on or after the start
+    while(d <= to){ out.push(d); d = isoAddDays(d, 7); }
+    return out;
+  }
+  async function bfBsRun(){
+    if(bfBusy) return;
+    var runBtn = bfEl("bf-bs-run"), stopBtn = bfEl("bf-bs-stop"), prog = bfEl("bf-bs-progress");
+    bfShowErr("bf-bs-err", ""); bfEl("bf-bs-preview").hidden = true; bfEl("bf-bs-status").textContent = "";
+    bfBs = []; bfBsStop = false;
+    try{
+      var from = bfEl("bf-bs-from").value, to = bfEl("bf-bs-to").value;
+      if(!from || !to) throw new Error("Pick the first and last Saturday.");
+      var sats = bfSaturdays(from, to);
+      if(!sats.length) throw new Error("No Saturdays between those dates.");
+      if(sats.length > 80) throw new Error("That is " + sats.length + " weeks — do it in chunks of 80 or fewer.");
+      var ex = await sb.from("snapshots").select("date,cash,ar,ap,bank_accounts").gte("date", sats[0]).lte("date", sats[sats.length - 1]);
+      if(ex.error) throw ex.error;
+      var existing = {}; (ex.data || []).forEach(function(r){ existing[r.date] = r; });
+      var onlyMissing = bfEl("bf-bs-missing").checked;
+      var todo = sats.filter(function(s){ var e = existing[s]; return !(onlyMissing && e && Array.isArray(e.bank_accounts) && e.bank_accounts.length); });
+      if(!todo.length) throw new Error("Every week in that range already has bank accounts saved. Untick “Only weeks that don’t have bank accounts” to pull them again.");
+      bfBusy = true; runBtn.disabled = true; stopBtn.hidden = false;
+      for(var i = 0; i < todo.length && !bfBsStop; i++){
+        var sat = todo[i];
+        prog.textContent = "Week " + (i + 1) + " of " + todo.length + " (" + fmtDateFull(sat) + ")…";
+        var item = { date: sat, existing: existing[sat] || null, selected: true };
+        try{
+          var res = await qbiCall("balance_sheet", { as_of: isoAddDays(sat, 1) });
+          var rows = [];
+          (res.rows || []).forEach(function(r){ rows.push([r[0], r[1]]); });
+          var p = parseBalanceSheetRows(rows);
+          item.cash = p.cash; item.ar = p.ar; item.ap = p.ap; item.accounts = p.accounts; item.warnings = p.warnings;
+        }catch(err){
+          item.error = (err && err.message) || "failed"; item.selected = false;
+          if(/connect|reconnect|authori[sz]|expired|not connected/i.test(item.error) && !bfBs.some(function(b){ return !b.error; })){
+            bfBs.push(item); bfBsRender();
+            throw new Error(item.error + " — check Settings that Workforce Strategies is connected, then try again.");
+          }
+        }
+        bfBs.push(item);
+        bfBsRender();
+        await bfSleep(350);
+      }
+      prog.textContent = bfBsStop ? "Stopped. Review what was pulled below." : "Done — review the weeks below, then save.";
+    }catch(err){
+      bfShowErr("bf-bs-err", (err && err.message) || "Couldn't pull the balance sheets.");
+      prog.textContent = "";
+    }finally{
+      bfBusy = false; runBtn.disabled = false; stopBtn.hidden = true; bfBsCount();
+    }
+  }
+  function bfBsRender(){
+    var tb = bfEl("bf-bs-table").querySelector("tbody");
+    tb.innerHTML = "";
+    bfBs.forEach(function(r){
+      var tr = document.createElement("tr");
+      if(r.error){
+        tr.innerHTML = '<td></td><td>' + escHtml(fmtDateFull(r.date)) + '</td><td colspan="5" style="color:var(--critical);">' + escHtml(r.error) + '</td>';
+      }else{
+        var e = r.existing, note;
+        if(!e) note = '<span style="color:var(--good);">No week saved yet (will be added)</span>';
+        else{
+          var had = Array.isArray(e.bank_accounts) && e.bank_accounts.length;
+          note = had ? "Has " + e.bank_accounts.length + " bank accounts" : "No bank accounts";
+          if(e.cash !== null && e.cash !== undefined && Math.abs(Number(e.cash) - r.cash) > 1) note += " · cash saved as " + fmtUSD(Number(e.cash));
+        }
+        tr.innerHTML = '<td><input type="checkbox"' + (r.selected ? " checked" : "") + '></td><td>' + escHtml(fmtDateFull(r.date)) + '</td>' +
+          '<td class="num-col num">' + fmtUSD(r.cash) + '</td><td class="num-col num">' + (r.ar === null ? "—" : fmtUSD(r.ar)) + '</td><td class="num-col num">' + (r.ap === null ? "—" : fmtUSD(r.ap)) + '</td>' +
+          '<td class="num-col num">' + r.accounts.length + '</td><td>' + note + '</td>';
+        tr.querySelector("input").addEventListener("change", function(ev){ r.selected = ev.target.checked; bfBsCount(); });
+      }
+      tb.appendChild(tr);
+    });
+    bfEl("bf-bs-preview").hidden = !bfBs.length;
+    bfBsCount();
+  }
+  function bfBsCount(){
+    var n = bfBs.filter(function(r){ return r.selected && !r.error; }).length;
+    bfEl("bf-bs-save").textContent = "Save " + n + " selected week" + (n === 1 ? "" : "s");
+    bfEl("bf-bs-save").disabled = !n || bfBusy;
+  }
+  async function bfBsSave(){
+    if(bfBusy) return;
+    var statusEl = bfEl("bf-bs-status"), btn = bfEl("bf-bs-save");
+    var picked = bfBs.filter(function(r){ return r.selected && !r.error; });
+    if(!picked.length) return;
+    bfBusy = true; btn.disabled = true; statusEl.style.color = "var(--text-secondary)";
+    var done = 0;
+    try{
+      for(var i = 0; i < picked.length; i++){
+        var r = picked[i];
+        statusEl.textContent = "Saving " + (i + 1) + " of " + picked.length + "…";
+        var row = { cash: r.cash, bank_accounts: r.accounts };
+        if(r.ar !== null) row.ar = r.ar;
+        if(r.ap !== null) row.ap = r.ap;
+        var ex = await sb.from("snapshots").select("date").eq("date", r.date).maybeSingle();
+        if(ex.error) throw ex.error;
+        var w = ex.data ? await sb.from("snapshots").update(row).eq("date", r.date) : await sb.from("snapshots").insert(Object.assign({ date: r.date }, row));
+        if(w.error) throw w.error;
+        r.existing = Object.assign({}, r.existing || {}, { cash: r.cash, bank_accounts: r.accounts });
+        r.selected = false; done++;
+      }
+      statusEl.textContent = "Saved " + done + " week(s).";
+      statusEl.style.color = "var(--good)";
+      bfBsRender();
+      try{ var rows = await fetchFinRows(); notifyFin(rows); renderHomeBankBalances(); }catch(e){ console.error(e); }
+    }catch(err){
+      statusEl.textContent = "Stopped after " + done + " week(s) — couldn't save: " + ((err && err.message) || "unknown error");
+      statusEl.style.color = "var(--critical)";
+    }finally{
+      bfBusy = false; bfBsCount();
+    }
+  }
+
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
@@ -3522,6 +3968,7 @@ window.addEventListener("unhandledrejection", function(e){
     else if(sec === "upload") initUploadSection();
     else if(sec === "qbinv") qbiInit();
     else if(sec === "settings") stInit();
+    else if(sec === "backfill") bfInit();
     else if(sec === "mobile") loadDashboard().then(renderMobileSummary);
   }
   sectionPills.forEach(function(btn){
