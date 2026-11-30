@@ -2005,7 +2005,7 @@
               <div class="panel-head">
                 <div>
                   <div class="panel-title">1. Payroll history &mdash; sales, costs and headcount for past weeks</div>
-                  <div class="panel-sub">Choose your master <strong>&ldquo;Staffing Company Data 2026&rdquo;</strong> workbook (the one with a tab for each week). The site reads its <strong>PayrollData</strong> and <strong>FSG Commission</strong> tabs, which already hold every location&rsquo;s sales, wages, taxes, workers comp and number of employees for each week, and fills in the weeks the database doesn&rsquo;t have yet. That is what drives the whole-year trends, headcount by customer / manager / office / state, and Payroll &amp; commissions. Nothing is saved until you review the weeks and click Save.</div>
+                  <div class="panel-sub">Choose your master <strong>&ldquo;Staffing Company Data 2026&rdquo;</strong> workbook (the one with a tab for each week). The site reads its <strong>PayrollData</strong> and <strong>FSG Commission</strong> tabs, which already hold every location&rsquo;s sales, wages, taxes, workers comp and number of employees for each week, and fills in the weeks the database doesn&rsquo;t have yet. That is what drives the whole-year trends, headcount by customer / manager / office / state, and Payroll &amp; commissions. Sales and cost of sales below are worked out exactly the way Finance overview records them: FSG-billed locations (Tower, Timber Creek, Magic Coil, Midland Truss) count at what we actually receive, and the commission paid to FSG on the other locations is part of cost of sales. Nothing is saved until you review the weeks and click Save.</div>
                 </div>
               </div>
               <div class="upl-row">
@@ -2024,7 +2024,7 @@
                 <label style="display:flex; gap:8px; align-items:center; margin-top:12px; font-size:13px;"><input type="checkbox" id="bf-pay-overwrite"> Also overwrite weeks that are already in the database (otherwise those weeks are left exactly as they are)</label>
                 <div class="table-scroll" style="margin-top:12px; max-height:460px; overflow:auto;">
                   <table class="data-table" id="bf-pay-table">
-                    <thead><tr><th style="width:34px;"><input type="checkbox" id="bf-pay-all" title="Select / clear all"></th><th>Check date</th><th>Week ending</th><th class="num-col">Locations</th><th class="num-col">Sales</th><th class="num-col">Wages</th><th class="num-col">Headcount</th><th class="num-col">FSG rows</th><th>In database now</th></tr></thead>
+                    <thead><tr><th style="width:34px;"><input type="checkbox" id="bf-pay-all" title="Select / clear all"></th><th>Check date</th><th>Week ending</th><th class="num-col">Locations</th><th class="num-col">Sales</th><th class="num-col">Cost of sales</th><th class="num-col">Headcount</th><th class="num-col">FSG rows</th><th>In database now</th><th class="num-col">QuickBooks P&amp;L on file</th></tr></thead>
                     <tbody></tbody>
                   </table>
                 </div>
@@ -3735,6 +3735,31 @@ window.addEventListener("unhandledrejection", function(e){
       var noHc = 0; dates.forEach(function(cd){ Object.keys(weeks[cd].payroll).forEach(function(id){ var p = weeks[cd].payroll[id]; if(p.headcount === null && p.company !== "All Truss LLC" && p.staffing_location !== "Workforce Strategies") noHc++; }); });
       if(noHc) warnings.push(noHc + " row(s) were paid wages but have no #Employees figure. Their headcount stays blank, and a week with a blank row falls back to the headcount already saved for it.");
 
+      // Finance-basis sales / cost of sales for every imported week, using the same code Finance overview runs
+      var codes = {};
+      try{
+        var lr = await sb.from("payroll_locations").select("staffing_location,office_code");
+        (lr.data || []).forEach(function(l){ if(l.office_code) codes[String(l.staffing_location).toLowerCase()] = String(l.office_code); });
+      }catch(e){}
+      var allP = [], allF = [];
+      dates.forEach(function(cd){
+        Object.keys(weeks[cd].payroll).forEach(function(id){ allP.push(weeks[cd].payroll[id]); });
+        Object.keys(weeks[cd].fsg).forEach(function(id){ allF.push(weeks[cd].fsg[id]); });
+      });
+      var finWeeks = buildPayrollWeeks(allP, codes, allF);
+      var qbPl = {};
+      try{
+        var sn = await sb.from("snapshots").select("date,company_pl").gte("date", isoAddDays(dates[0], -9)).lte("date", dates[dates.length - 1]);
+        (sn.data || []).forEach(function(r){ if(r.company_pl && r.company_pl.sales !== undefined) qbPl[r.date] = r.company_pl; });
+      }catch(e){}
+      dates.forEach(function(cd){
+        var we = payWeekEnd(cd), fw = finWeeks[we];
+        weeks[cd].weekEnd = we;
+        weeks[cd].finSales = fw ? round2(fw.sales) : 0;
+        weeks[cd].finCogs = fw ? round2(fw.cogs) : 0;
+        weeks[cd].qb = qbPl[we] || null;
+      });
+
       bfPay = { weeks: weeks, dates: dates, warnings: warnings };
       bfPayDefaults();
       bfPayRender();
@@ -3754,21 +3779,22 @@ window.addEventListener("unhandledrejection", function(e){
     if(!bfPay) return;
     var tb = bfEl("bf-pay-table").querySelector("tbody");
     tb.innerHTML = "";
-    var totRows = 0, totSales = 0, nNew = 0, nSel = 0;
+    var totRows = 0, totSales = 0, totCogs = 0, nNew = 0, nSel = 0;
     bfPay.dates.forEach(function(cd){
       var w = bfPay.weeks[cd], rows = Object.keys(w.payroll).map(function(id){ return w.payroll[id]; });
-      var sales = 0, wages = 0, hc = 0, anyHc = false;
-      rows.forEach(function(p){ sales += p.sales || 0; wages += p.wages; if(p.headcount !== null){ hc += p.headcount; anyHc = true; } });
-      totRows += rows.length; totSales += sales;
+      var sales = w.finSales, cogs = w.finCogs, hc = 0, anyHc = false;
+      rows.forEach(function(p){ if(p.company === "All Truss LLC" || p.staffing_location === "Workforce Strategies") return; if(p.headcount !== null){ hc += p.headcount; anyHc = true; } });
+      totRows += rows.length; totSales += sales; totCogs += cogs;
       var ex = bfPayExisting[cd];
       if(!ex) nNew++;
       if(w.selected) nSel++;
       var tr = document.createElement("tr");
       tr.innerHTML = '<td><input type="checkbox" data-cd="' + cd + '"' + (w.selected ? " checked" : "") + '></td>' +
-        '<td>' + escHtml(fmtDateFull(cd)) + '</td><td>' + escHtml(fmtDateFull(isoAddDays(cd, -6))) + '</td>' +
-        '<td class="num-col num">' + rows.length + '</td><td class="num-col num">' + fmtUSD(sales) + '</td><td class="num-col num">' + fmtUSD(wages) + '</td>' +
+        '<td>' + escHtml(fmtDateFull(cd)) + '</td><td>' + escHtml(fmtDateFull(w.weekEnd)) + '</td>' +
+        '<td class="num-col num">' + rows.length + '</td><td class="num-col num">' + fmtUSD(sales) + '</td><td class="num-col num">' + fmtUSD(cogs) + '</td>' +
         '<td class="num-col num">' + (anyHc ? hc : "—") + '</td><td class="num-col num">' + Object.keys(w.fsg).length + '</td>' +
-        '<td>' + (ex ? escHtml(ex.rows + " rows saved" + (ex.hc < ex.rows ? " (headcount missing on " + (ex.rows - ex.hc) + ")" : "")) : '<span style="color:var(--good);">Not there yet</span>') + '</td>';
+        '<td>' + (ex ? escHtml(ex.rows + " rows saved" + (ex.hc < ex.rows ? " (headcount missing on " + (ex.rows - ex.hc) + ")" : "")) : '<span style="color:var(--good);">Not there yet</span>') + '</td>' +
+        '<td class="num-col num" style="color:var(--text-secondary);">' + (w.qb ? fmtUSD(Number(w.qb.sales)) + ' / ' + fmtUSD(Number(w.qb.cogs)) : "\u2014") + '</td>';
       tr.querySelector("input").addEventListener("change", function(e){ w.selected = e.target.checked; bfPayCount(); });
       tb.appendChild(tr);
     });
@@ -3776,7 +3802,8 @@ window.addEventListener("unhandledrejection", function(e){
     kp.appendChild(kpiTile("Weeks in the workbook", String(bfPay.dates.length), null));
     kp.appendChild(kpiTile("Weeks not in the database yet", String(nNew), null));
     kp.appendChild(kpiTile("Location rows", String(totRows), null));
-    kp.appendChild(kpiTile("Sales in those weeks", fmtUSD(totSales), null));
+    kp.appendChild(kpiTile("Sales (as Finance records it)", fmtUSD(totSales), null));
+    kp.appendChild(kpiTile("Cost of sales (incl. FSG commissions)", fmtUSD(totCogs), null));
     var wEl = bfEl("bf-pay-warn");
     if(bfPay.warnings.length){ wEl.innerHTML = bfPay.warnings.map(function(t){ return "<div>⚠ " + escHtml(t) + "</div>"; }).join(""); wEl.style.display = "block"; }
     else wEl.style.display = "none";
@@ -5272,6 +5299,14 @@ window.addEventListener("unhandledrejection", function(e){
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0,10);
   }
+  // The week a payroll belongs to = the Saturday it ends on. Check dates are normally the Friday after (6 days later), but on a
+  // holiday week the check goes out Thursday (e.g. 06/18, 07/02), so take the Saturday on or before the check date minus 5 days.
+  function payWeekEnd(checkDate){
+    var d = new Date(String(checkDate).slice(0,10) + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() - 5);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7));
+    return d.toISOString().slice(0,10);
+  }
   async function fetchPayrollForFinance(){
     var all = [], from = 0, size = 1000;
     while(true){
@@ -5317,7 +5352,7 @@ window.addEventListener("unhandledrejection", function(e){
     rows.forEach(function(p){
       // Not part of the staffing P&L: the All Truss LLC entity and the Workforce Strategies HQ row.
       if(p.company === "All Truss LLC" || p.staffing_location === "Workforce Strategies") return;
-      var wk = isoAddDays(p.check_date, -6);   // check date is the Friday after the week ends
+      var wk = payWeekEnd(p.check_date);   // the Saturday the pay period ends (check date is normally the Friday after)
       var w = weeks[wk] = weeks[wk] || { date: wk, sales: 0, cogs: 0, offices: {}, states: {}, hcOk: true, hcTotal: 0, cust: {}, mgr: {}, offHc: {}, stHc: {} };
       var sales = Number(p.sales) || 0, cost = Number(p.total_payroll_cost) || 0;
       var owedKey = p.check_date + "|" + p.staffing_location;
@@ -5344,7 +5379,7 @@ window.addEventListener("unhandledrejection", function(e){
       if(f.is_deleted || Number(f.owed_to_s4l) || f.company === "All Truss LLC") return;
       var amt = Number(f.fsg_commission) || 0;
       if(!amt) return;
-      var w = weeks[isoAddDays(f.check_date, -6)];
+      var w = weeks[payWeekEnd(f.check_date)];
       if(!w) return;
       var code = codes[String(f.staffing_location || "").toLowerCase()] || f.staffing_location;
       var st = f.state || "";
