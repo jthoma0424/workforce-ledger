@@ -137,6 +137,9 @@
   .co-bank .co-row td{font-weight:600; background:var(--surface-2);}
   .co-bank .co-sub td{font-weight:600; border-top:1px solid var(--border);}
   .co-bank .co-total td{font-weight:700; border-top:2px solid var(--border);}
+  .co-bank table.data-table td{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:13.5px; color:var(--text-primary);}
+  .co-bank table.data-table td.num{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums;}
+  .co-bank table.data-table th{font-family:"Public Sans",system-ui,sans-serif;}
   .co-bank .co-sub.short td{background:var(--critical-bg); color:var(--critical);}
   .co-bank .short-tag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-family:"Public Sans",sans-serif; font-size:11px; font-weight:600; background:var(--critical); color:#fff;}
   .co-bank .bills-toggle{margin-left:8px; font-size:11px; padding:1px 8px; border:1px solid var(--border); border-radius:999px; background:var(--surface-1); color:var(--text-secondary); cursor:pointer; font-family:"Public Sans",sans-serif; font-weight:600;}
@@ -917,7 +920,7 @@
           <div class="stat-strip" id="co-bank-stats"></div>
           <div class="table-scroll" style="margin-top:12px;">
             <table class="data-table" id="co-bank-table">
-              <thead><tr><th>Company</th><th>Account</th><th>Code</th><th class="num-col">Balance</th></tr></thead>
+              <thead><tr><th>Company</th><th>Account</th><th class="num-col">Balance</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -5075,7 +5078,7 @@ window.addEventListener("unhandledrejection", function(e){
     var anyBills = cos.some(function(c){ return billDues[c.key]; });
     var soonDays = 15; Object.keys(billDues).forEach(function(k){ if(billDues[k].soon_days) soonDays = billDues[k].soon_days; });
     var billHead = anyBills ? '<th class="num-col" title="Unpaid QuickBooks bills whose due date has passed">Bills past due</th><th class="num-col" title="Unpaid QuickBooks bills due from today through the next ' + soonDays + ' days">Bills due next ' + soonDays + ' days</th><th class="num-col" title="Total balance minus past-due and upcoming bills">Cash after bills</th>' : '';
-    table.querySelector("thead").innerHTML = '<tr><th>Company</th><th>Account</th><th>Code</th><th class="num-col">Balance</th>' + billHead +
+    table.querySelector("thead").innerHTML = '<tr><th>Company</th><th>Account</th><th class="num-col">Balance</th>' + billHead +
       (admin ? '<th class="num-col">Alert below</th>' : '') + '</tr>';
     stats.innerHTML = ""; tbody.innerHTML = "";
     if(liveN){
@@ -5098,7 +5101,6 @@ window.addEventListener("unhandledrejection", function(e){
         tr.innerHTML =
           '<td>'+(i === 0 ? '<strong>'+escHtml(c.name || "—")+'</strong>'+(liveN && c.source === "file" ? ' <span style="font-size:11px; color:var(--text-secondary);" title="Not connected to QuickBooks yet: from the daily file">file</span>' : '') : '')+'</td>'+
           '<td>'+escHtml(a.name || "—")+(isBelow ? '<span class="below-tag">Below threshold</span>' : '')+'</td>'+
-          '<td>'+escHtml(a.code || "—")+'</td>'+
           '<td class="num-col num">'+fmtUSD(bal)+'</td>'+
           (anyBills ? '<td></td><td></td><td></td>' : '')+
           (admin ? '<td class="num-col"></td>' : '');
@@ -5138,13 +5140,13 @@ window.addEventListener("unhandledrejection", function(e){
             var dh = '<table><thead><tr><td><strong>Vendor</strong></td><td><strong>Bill #</strong></td><td><strong>Due</strong></td><td class="num-col"><strong>Amount</strong></td></tr></thead><tbody>' +
               bd.bills.map(function(b){ return '<tr><td>' + escHtml(b.vendor || "\u2014") + '</td><td>' + escHtml(b.doc || "\u2014") + '</td><td class="' + (b.past ? 'b-past' : '') + '">' + escHtml(fmtDateFull(b.due)) + (b.past ? ' (past due)' : '') + '</td><td class="num-col num">' + fmtUSD(b.amount) + '</td></tr>'; }).join("") +
               (bd.more ? '<tr><td colspan="4">\u2026and ' + bd.more + ' more</td></tr>' : '') + '</tbody></table>';
-            detailRow.innerHTML = '<td></td><td colspan="' + (admin ? 7 : 6) + '">' + dh + '</td>';
+            detailRow.innerHTML = '<td></td><td colspan="' + (admin ? 6 : 5) + '">' + dh + '</td>';
           }
         }else{
           billCells = '<td class="num-col" style="color:var(--text-secondary);">\u2014</td><td class="num-col" style="color:var(--text-secondary);">\u2014</td><td class="num-col" style="color:var(--text-secondary);">\u2014</td>';
         }
       }
-      st.innerHTML = '<td></td><td colspan="2">Total '+escHtml(c.name || "")+(detailRow ? '<button type="button" class="bills-toggle" aria-expanded="false">Bills \u25B8</button>' : '')+'</td><td class="num-col num">'+fmtUSD(coTotal)+'</td>'+billCells+(admin ? '<td></td>' : '');
+      st.innerHTML = '<td></td><td>Total '+escHtml(c.name || "")+(detailRow ? '<button type="button" class="bills-toggle" aria-expanded="false">Bills \u25B8</button>' : '')+'</td><td class="num-col num">'+fmtUSD(coTotal)+'</td>'+billCells+(admin ? '<td></td>' : '');
       tbody.appendChild(st);
       if(detailRow){
         tbody.appendChild(detailRow);
@@ -5155,7 +5157,7 @@ window.addEventListener("unhandledrejection", function(e){
       }
     });
     var gt = document.createElement("tr"); gt.className = "co-total";
-    gt.innerHTML = '<td colspan="3">Total all companies</td><td class="num-col num">'+fmtUSD(grand)+'</td>'+
+    gt.innerHTML = '<td colspan="2">Total all companies</td><td class="num-col num">'+fmtUSD(grand)+'</td>'+
       (anyBills ? '<td class="num-col num">'+fmtUSD(grandPast)+'</td><td class="num-col num">'+fmtUSD(grandSoon)+'</td><td class="num-col num">'+fmtUSD(grand - grandPast - grandSoon)+'</td>' : '')+(admin ? '<td></td>' : '');
     tbody.appendChild(gt);
     stats.appendChild(kpiTile("Total cash", fmtUSD(grand), null));
