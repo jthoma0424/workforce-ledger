@@ -254,6 +254,7 @@ async function disconnect(key: string) {
   }).eq("company_key", key);
   if (error) throw new HttpError(500, error.message);
   await admin.from("bank_balances_latest").delete().eq("company_key", key);
+  await admin.from("bill_dues_latest").delete().eq("company_key", key);
   return { ok: true };
 }
 
@@ -277,6 +278,36 @@ async function meta(key: string) {
 // ---------- bank balances ----------
 // Bank-type accounts and their current (register) balance, saved to public.bank_balances_latest.
 // Zero-balance accounts are kept so a low-balance alert still fires when an account hits $0.
+// Unpaid bills that are past due or due within the next 15 days (QuickBooks "Bill" balances), saved to public.bill_dues_latest
+// so the bank screen can show what each company owes next to its cash. A bill with no due date counts as due on its bill date.
+const BILL_SOON_DAYS = 15;
+const etToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const addDaysIso = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+async function pullBills(key: string) {
+  const bills = await listAll(key, "Bill", "Id, DocNumber, TxnDate, DueDate, Balance, VendorRef", "where Balance > '0'");
+  const today = etToday(), soonEnd = addDaysIso(today, BILL_SOON_DAYS);
+  let pastAmt = 0, pastN = 0, soonAmt = 0, soonN = 0;
+  const list: { vendor: string; doc: string; due: string; amount: number; past: boolean }[] = [];
+  for (const b of bills) {
+    const bal = Math.round((Number(b.Balance) || 0) * 100) / 100;
+    if (bal <= 0) continue;
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(b.DueDate ?? "") ? b.DueDate : /^\d{4}-\d{2}-\d{2}$/.test(b.TxnDate ?? "") ? b.TxnDate : null;
+    if (!due || due > soonEnd) continue;
+    const past = due < today;
+    if (past) { pastAmt += bal; pastN++; } else { soonAmt += bal; soonN++; }
+    list.push({ vendor: String(b.VendorRef?.name ?? ""), doc: String(b.DocNumber ?? ""), due, amount: bal, past });
+  }
+  list.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : b.amount - a.amount));
+  const row = {
+    company_key: key, as_of: today, soon_days: BILL_SOON_DAYS,
+    past_due_amount: Math.round(pastAmt * 100) / 100, past_due_count: pastN,
+    due_soon_amount: Math.round(soonAmt * 100) / 100, due_soon_count: soonN,
+    bills: list.slice(0, 60), more: Math.max(0, list.length - 60), fetched_at: new Date().toISOString(),
+  };
+  const { error } = await admin.from("bill_dues_latest").upsert(row, { onConflict: "company_key" });
+  if (error) throw new Error("Couldn't save bills due (run qbo_bill_dues.sql in Supabase): " + error.message);
+  return { past_due: pastN, due_soon: soonN };
+}
 async function pullBanks(key: string) {
   const c = await getCompany(key);
   try {
@@ -300,7 +331,10 @@ async function pullBanks(key: string) {
     const gone = (have ?? []).map((r) => r.account_code).filter((code) => !seen.has(code));
     if (gone.length) await admin.from("bank_balances_latest").delete().eq("company_key", key).in("account_code", gone);
     await admin.from("qbo_companies").update({ last_pull_at: now, last_pull_error: null }).eq("company_key", key);
-    return { company_key: key, display_name: c.display_name, ok: true, accounts: unique.length };
+    // bills are a bonus: if they can't be read the bank balances above are still good
+    let bills: unknown = null, bills_error: string | null = null;
+    try { bills = await pullBills(key); } catch (e) { bills_error = (e as Error).message.slice(0, 300); }
+    return { company_key: key, display_name: c.display_name, ok: true, accounts: unique.length, bills, bills_error };
   } catch (e) {
     const msg = (e as Error).message;
     await admin.from("qbo_companies").update({ last_pull_error: msg.slice(0, 300) }).eq("company_key", key);
