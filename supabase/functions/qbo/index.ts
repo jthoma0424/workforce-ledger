@@ -585,6 +585,130 @@ async function sendBills(key: string, bills: Bill[], dryRun: boolean, userId: st
   return { env: ENV, dry_run: dryRun, results };
 }
 
+// ---------- inventory adjustments (material relief) ----------
+// Posts QuickBooks "Inventory quantity adjustments" (quantity only; QuickBooks books the cost). Needs QuickBooks Online Plus/Advanced
+// with inventory tracking on. Every adjustment is logged in public.relief_log so a file can't be posted twice and can be undone.
+type AdjLine = { item_id: string; item_name?: string; qty_diff: number };
+type Adj = { doc_number: string; txn_date: string; account_num: string; memo?: string; file_key: string; job_number?: string; kind: string; lines: AdjLine[] };
+
+async function inventoryItems(key: string) {
+  const rows = await listAll(key, "Item", "Id, Name, QtyOnHand, Type, Active", "where Type = 'Inventory'");
+  return { items: rows.map((r: any) => ({ Id: String(r.Id), Name: String(r.Name), QtyOnHand: Number(r.QtyOnHand ?? 0) })) };
+}
+async function adjustmentAccounts(key: string, nums: string[]) {
+  const out: Record<string, any> = {};
+  for (const n of nums) {
+    const r = await query(key, `select Id, Name, FullyQualifiedName, AcctNum, Active from Account where AcctNum = '${esc(String(n))}'`);
+    const a = r.Account?.[0];
+    out[n] = a ? { Id: String(a.Id), Name: a.Name, FullyQualifiedName: a.FullyQualifiedName, Active: a.Active !== false } : null;
+  }
+  return { accounts: out };
+}
+async function sendAdjustments(key: string, adjs: Adj[], dryRun: boolean, userId: string) {
+  if (!Array.isArray(adjs) || !adjs.length) throw new HttpError(400, "Nothing to post.");
+  if (adjs.length > 6) throw new HttpError(400, "Post 6 adjustments or fewer at a time.");
+  const conn = await getConnection(key);
+  // live items for every id in the batch (also gives quantity on hand for the warnings)
+  const ids = [...new Set(adjs.flatMap((a) => (a.lines ?? []).map((l) => String(l.item_id))))];
+  const live = new Map<string, any>();
+  for (let i = 0; i < ids.length; i += 40) {
+    const chunk = ids.slice(i, i + 40);
+    const r = await query(key, `select Id, Name, QtyOnHand, Type, Active from Item where Id in (${chunk.map((x) => `'${esc(x)}'`).join(",")}) maxresults 100`);
+    for (const it of r.Item ?? []) live.set(String(it.Id), it);
+  }
+  const acctCache = new Map<string, string | null>();
+  async function account(num: string) {
+    if (acctCache.has(num)) return acctCache.get(num)!;
+    const r = await query(key, `select Id from Account where AcctNum = '${esc(num)}'`);
+    const id = r.Account?.[0]?.Id ?? null;
+    acctCache.set(num, id);
+    return id as string | null;
+  }
+  const results: any[] = [];
+  const seen = new Set<string>();
+  for (const a of adjs) {
+    const r: any = { doc_number: a.doc_number, kind: a.kind, ok: false, warnings: [] as string[] };
+    try {
+      const doc = String(a.doc_number ?? "").trim();
+      if (!doc) throw new Error("Reference number is blank.");
+      if (doc.length > 21) throw new Error("Reference number " + doc + " is longer than QuickBooks' 21 characters.");
+      if (seen.has(doc)) throw new Error("Reference number " + doc + " appears twice in this batch.");
+      seen.add(doc);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.txn_date ?? "")) throw new Error("Adjustment date is missing.");
+      if (!a.file_key) throw new Error("Missing file id.");
+      if (!Array.isArray(a.lines) || !a.lines.length) throw new Error("The adjustment has no lines.");
+      const dupLine = new Set<string>();
+      for (const [i, l] of a.lines.entries()) {
+        const q = Number(l.qty_diff);
+        if (!isFinite(q) || q === 0) throw new Error(`Line ${i + 1}: quantity can't be zero.`);
+        if (dupLine.has(String(l.item_id))) throw new Error(`Line ${i + 1}: ${l.item_name ?? l.item_id} appears twice.`);
+        dupLine.add(String(l.item_id));
+        const it = live.get(String(l.item_id));
+        if (!it) throw new Error(`Line ${i + 1}: QuickBooks has no item ${l.item_name ?? l.item_id}.`);
+        if (it.Type !== "Inventory") throw new Error(`${it.Name} isn't an inventory item in QuickBooks.`);
+        if (it.Active === false) throw new Error(`${it.Name} is inactive in QuickBooks.`);
+        const after = Number(it.QtyOnHand ?? 0) + q;
+        if (after < 0) r.warnings.push(`${it.Name} goes to ${after} on hand.`);
+      }
+      const acct = await account(String(a.account_num));
+      if (!acct) throw new Error(`QuickBooks has no account numbered ${a.account_num}.`);
+
+      const { data: byFile } = await admin.from("relief_log").select("doc_number,created_at").eq("realm_id", conn.realm_id).eq("file_key", a.file_key).eq("kind", a.kind).eq("status", "posted").maybeSingle();
+      if (byFile) { r.status = "exists"; throw new Error("This file's " + a.kind + " relief was already posted (" + byFile.doc_number + ") on " + String(byFile.created_at).slice(0, 10) + "."); }
+      const { data: byDoc } = await admin.from("relief_log").select("created_at").eq("realm_id", conn.realm_id).eq("doc_number", doc).eq("status", "posted").maybeSingle();
+      if (byDoc) { r.status = "exists"; throw new Error("Reference number " + doc + " was already used on " + String(byDoc.created_at).slice(0, 10) + "."); }
+
+      const payload: any = {
+        DocNumber: doc, TxnDate: a.txn_date, AdjustAccountRef: { value: acct },
+        Line: a.lines.map((l) => ({ DetailType: "ItemAdjustmentLineDetail", ItemAdjustmentLineDetail: { QtyDiff: Number(l.qty_diff), ItemRef: { value: String(l.item_id) } } })),
+      };
+      if (a.memo) payload.PrivateNote = String(a.memo).slice(0, 4000);
+      r.line_count = a.lines.length;
+      if (dryRun) { r.ok = true; r.status = "ready"; }
+      else {
+        const created = await qbo(key, "inventoryadjustment", { method: "POST", body: JSON.stringify(payload) });
+        const made = created.InventoryAdjustment;
+        r.ok = true; r.status = "created"; r.qbo_id = made?.Id;
+        const { error } = await admin.from("relief_log").insert({
+          realm_id: conn.realm_id, company_key: key, env: ENV, doc_number: doc, qbo_id: made?.Id, kind: a.kind, file_key: a.file_key,
+          job_number: a.job_number ?? null, account_num: String(a.account_num), txn_date: a.txn_date, lines: a.lines, status: "posted", created_by: userId,
+        });
+        if (error) r.warning = "Posted to QuickBooks, but the site's log didn't save (run qbo_material_relief.sql): " + error.message;
+      }
+    } catch (e) {
+      r.ok = false; r.error = (e as Error).message; r.status = r.status ?? "error";
+    }
+    results.push(r);
+  }
+  return { env: ENV, dry_run: dryRun, results };
+}
+async function undoAdjustment(key: string, docNumber: string, userId: string) {
+  const conn = await getConnection(key);
+  const { data: row } = await admin.from("relief_log").select("*").eq("realm_id", conn.realm_id).eq("doc_number", docNumber).eq("status", "posted").maybeSingle();
+  if (!row) throw new HttpError(404, "No posted adjustment " + docNumber + " in the site's log.");
+  const cur = await qbo(key, "inventoryadjustment/" + encodeURIComponent(row.qbo_id));
+  const ia = cur.InventoryAdjustment;
+  if (!ia) throw new HttpError(404, "QuickBooks can't find that adjustment (already deleted there?).");
+  await qbo(key, "inventoryadjustment?operation=delete", { method: "POST", body: JSON.stringify({ Id: ia.Id, SyncToken: ia.SyncToken }) });
+  await admin.from("relief_log").update({ status: "deleted", deleted_at: new Date().toISOString(), deleted_by: userId }).eq("id", row.id);
+  return { ok: true, doc_number: docNumber, qbo_id: row.qbo_id };
+}
+// the Inventory workbook's stocked lengths, replaced as a whole each time one is loaded
+async function saveStocked(key: string, rows: { base: string; length_ft: number; beginning?: number; ending?: number }[], label: string) {
+  if (!Array.isArray(rows) || !rows.length) throw new HttpError(400, "No stocked items found in that workbook.");
+  const now = new Date().toISOString();
+  const clean = rows.map((r) => ({ company_key: key, base: String(r.base).slice(0, 120), length_ft: Math.round(Number(r.length_ft)), beginning: Number(r.beginning) || 0, ending: Number(r.ending) || 0, source: String(label ?? "").slice(0, 120), loaded_at: now }))
+    .filter((r) => r.base && r.length_ft > 0);
+  const seen = new Set<string>(); const uniq = clean.filter((r) => { const k = r.base.toUpperCase() + "|" + r.length_ft; if (seen.has(k)) return false; seen.add(k); return true; });
+  const del = await admin.from("relief_stocked").delete().eq("company_key", key);
+  if (del.error) throw new HttpError(500, "Couldn't clear the old list (run qbo_material_relief.sql): " + del.error.message);
+  for (let i = 0; i < uniq.length; i += 400) {
+    const { error } = await admin.from("relief_stocked").insert(uniq.slice(i, i + 400));
+    if (error) throw new HttpError(500, "Couldn't save the stocked list: " + error.message);
+  }
+  return { ok: true, count: uniq.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     // answer the browser's pre-check, allowing whatever headers it says it will send
@@ -614,6 +738,12 @@ Deno.serve(async (req) => {
       case "send_bills": return json(await sendBills(key, body.bills, false, who.user.id));
       case "validate": return json(await sendInvoices(key, body.invoices, true, who.user.id));
       case "send": return json(await sendInvoices(key, body.invoices, false, who.user.id));
+      case "inventory_items": return json(await inventoryItems(key));
+      case "adjustment_accounts": return json(await adjustmentAccounts(key, body.account_nums));
+      case "validate_adjustments": return json(await sendAdjustments(key, body.adjustments, true, who.user.id));
+      case "send_adjustments": return json(await sendAdjustments(key, body.adjustments, false, who.user.id));
+      case "undo_adjustment": return json(await undoAdjustment(key, body.doc_number, who.user.id));
+      case "save_stocked": return json(await saveStocked(key, body.rows, body.label));
       default: return json({ error: "Unknown action." }, 400);
     }
   } catch (e) {
