@@ -848,6 +848,7 @@
   .fin-view tr.office-row td{font-size:12.5px;}
   table.data-table td.num, table.data-table td.num-col{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
   .panel-row > *, .panel{min-width:0;}
+  .st-subnav{display:flex; gap:6px; flex-wrap:wrap; margin:0 0 16px; padding-bottom:12px; border-bottom:1px solid var(--border);}
   /* ---- horizontal scrollbar that stays at the bottom of the screen while a wide table is on screen ---- */
   .has-sbar{scrollbar-width:none;}
   .has-sbar::-webkit-scrollbar{display:none;}
@@ -1306,10 +1307,8 @@
         <button class="pill" type="button" data-section="invoices">Invoices</button>
         <button class="pill" type="button" data-section="placements">Placements &amp; workforce</button>
         <button class="pill" type="button" data-section="payroll">Payroll &amp; commissions</button>
-        <button class="pill" type="button" data-section="paytools">Payroll tools</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
-        <button class="pill admin-only" type="button" data-section="backfill" hidden>Backfill</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
         <button class="pill" type="button" data-section="mobile">Mobile summary</button>
       </div>
@@ -4717,7 +4716,10 @@ var RELIEF = (function(){
     var custDetail = document.getElementById("view-customer-detail");
     if(custDetail) custDetail.hidden = true;
     if(location.hash.indexOf("#customer/") === 0) history.replaceState(null, "", location.pathname + location.search);
-    sectionPills.forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-section") === sec); });
+    // Payroll tools and Backfill live under Settings: the Settings pill stays lit for all three
+    var navSec = (sec === "paytools" || sec === "backfill") ? "settings" : sec;
+    sectionPills.forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-section") === navSec); });
+    Array.prototype.forEach.call(document.querySelectorAll(".st-subnav .pill"), function(b){ b.classList.toggle("active", b.getAttribute("data-subsec") === sec); });
     SECTION_IDS.forEach(function(s){
       var el = document.getElementById("view-" + s);
       if(el) el.hidden = (s !== sec);
@@ -4739,6 +4741,21 @@ var RELIEF = (function(){
       showSection(btn.getAttribute("data-section"));
     });
   });
+  // Settings sub-tabs: General (connections etc.), Payroll tools, Backfill
+  (function(){
+    var tabs = [["settings", "General"], ["paytools", "Payroll tools"], ["backfill", "Backfill"]];
+    ["settings", "paytools", "backfill"].forEach(function(id){
+      var view = document.getElementById("view-" + id); if(!view) return;
+      var bar = document.createElement("div"); bar.className = "st-subnav";
+      tabs.forEach(function(t){
+        var b = document.createElement("button"); b.type = "button"; b.className = "pill" + (t[0] === id ? " active" : "");
+        b.setAttribute("data-subsec", t[0]); b.textContent = t[1];
+        b.addEventListener("click", function(){ showSection(t[0]); });
+        bar.appendChild(b);
+      });
+      view.insertBefore(bar, view.firstChild);
+    });
+  })();
 
   // ---------- customer detail page: routing ----------
   function openCustomerDetail(id, pushHash){
