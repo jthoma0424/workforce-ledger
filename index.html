@@ -140,6 +140,10 @@
   .co-bank table.data-table td{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:13.5px; color:var(--text-primary);}
   .co-bank table.data-table td.num{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums;}
   .co-bank table.data-table th{font-family:"Public Sans",system-ui,sans-serif;}
+  .bills-panel table.data-table td{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:13.5px; color:var(--text-primary);}
+  .bills-panel table.data-table td.num{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums;}
+  .bills-panel table.data-table th{font-family:"Public Sans",system-ui,sans-serif;}
+  .bills-panel .panel-sub, .bills-panel label, .bills-panel input{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
   .co-bank .co-sub.short td{background:var(--critical-bg); color:var(--critical);}
   .co-bank .short-tag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-family:"Public Sans",sans-serif; font-size:11px; font-weight:600; background:var(--critical); color:#fff;}
   .co-bank .bills-toggle{margin-left:8px; font-size:11px; padding:1px 8px; border:1px solid var(--border); border-radius:999px; background:var(--surface-1); color:var(--text-secondary); cursor:pointer; font-family:"Public Sans",sans-serif; font-weight:600;}
@@ -1688,29 +1692,6 @@
               </section>
             </div>
 
-            <div class="panel-row admin-only" id="bills-export-row" style="grid-template-columns:1fr;" hidden>
-              <section class="panel">
-                <div class="panel-head">
-                  <div>
-                    <div class="panel-title">Weekly vendor bills (QuickBooks import)</div>
-                    <div class="panel-sub">Workers&rsquo; comp (Key Risk) and FSG commission (Frontier Solutions Group LLC), formatted for QuickBooks Online&rsquo;s bill import</div>
-                  </div>
-                  <div class="row-actions">
-                    <select class="filter" id="bills-week-select"></select>
-                    <button type="button" class="btn-sm" id="bills-qbo-btn">Send bills to QuickBooks</button>
-                    <button type="button" class="btn-sm" id="bills-download-btn">Download bills CSV</button>
-                  </div>
-                </div>
-                <div class="panel-sub" id="bills-preview-totals" style="margin:8px 0 6px;"></div>
-                <div class="panel-sub" id="bills-qbo-status" style="margin:0 0 10px;"></div>
-                <div class="table-scroll">
-                  <table class="data-table" id="bills-preview-table">
-                    <thead><tr><th>Vendor</th><th>Category/Account</th><th>Description</th><th>Class</th><th class="num-col">Amount</th></tr></thead>
-                    <tbody></tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
           </div>
         </div>
 
@@ -1932,6 +1913,36 @@
             </div>
             <div id="upl-bar-results" style="margin-top:8px; font-size:13px; display:none;"></div>
             <span hidden style="display:none"><button type="button" id="upl-parse-btn"></button><button type="button" id="inv-parse-btn"></button><button type="button" id="plc-up-parse-btn"></button></span>
+          </div>
+
+          <div class="panel-row admin-only" id="bills-export-row" style="grid-template-columns:1fr;" hidden>
+            <section class="panel bills-panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">Weekly vendor bills (QuickBooks import)</div>
+                  <div class="panel-sub">Workers&rsquo; comp (Key Risk) and FSG commission (Frontier Solutions Group LLC) for the <strong>week ending (check date) set at the top of this page</strong>. Uses the files you&rsquo;ve parsed above, or what&rsquo;s already saved for that date.</div>
+                </div>
+                <div class="row-actions">
+                  <span class="panel-sub" id="bills-week-label" style="margin:0;"></span>
+                  <button type="button" class="btn-sm" id="bills-qbo-btn">Send bills to QuickBooks</button>
+                  <button type="button" class="btn-sm" id="bills-download-btn">Download bills CSV</button>
+                </div>
+              </div>
+              <div class="panel-sub" id="bills-preview-totals" style="margin:8px 0 6px;"></div>
+              <div class="panel-sub" id="bills-nums" style="margin:0 0 8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+                <span>Bill numbers:</span>
+                <label>Key Risk <input type="text" id="bills-no-wc" maxlength="21" style="width:170px;"></label>
+                <label>Frontier <input type="text" id="bills-no-s4l" maxlength="21" style="width:170px;"></label>
+                <span style="color:var(--text-secondary);">These follow the check date. Already used one in QuickBooks? Change it here (for example add -2) before sending or downloading.</span>
+              </div>
+              <div class="panel-sub" id="bills-qbo-status" style="margin:0 0 10px;"></div>
+              <div class="table-scroll">
+                <table class="data-table" id="bills-preview-table">
+                  <thead><tr><th>Vendor</th><th>Category/Account</th><th>Description</th><th>Class</th><th class="num-col">Amount</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
           <div class="panel-row" style="grid-template-columns:1fr;">
@@ -6026,12 +6037,12 @@ var RELIEF = (function(){
     while(true){
       var r = await sb.from("payroll_data")
         .select("check_date,company,customer,staffing_location,state,sales,total_payroll_cost,headcount")
-        .order("check_date", {ascending:true}).range(from, from + size - 1);
+        .order("check_date", {ascending:true}).order("id", {ascending:true}).range(from, from + size - 1);
       if(r.error){
         // headcount column not added yet: read without it
         if(/headcount/i.test(r.error.message || "") && from === 0){
           r = await sb.from("payroll_data").select("check_date,company,customer,staffing_location,state,sales,total_payroll_cost")
-            .order("check_date", {ascending:true}).range(from, from + size - 1);
+            .order("check_date", {ascending:true}).order("id", {ascending:true}).range(from, from + size - 1);
         }
         if(r.error) throw r.error;
       }
@@ -6048,7 +6059,7 @@ var RELIEF = (function(){
     // FSG commission rows: the recruiting & management fee (no "owed to S4L" amount) is part of cost of sales
     var fsg = [];
     try{
-      var fr = await sb.from("fsg_commission").select("check_date,company,staffing_location,state,fsg_commission,owed_to_s4l,is_deleted");
+      var fr = await fetchAllPaged("fsg_commission", "check_date", true, "id,check_date,company,staffing_location,state,fsg_commission,owed_to_s4l,is_deleted");
       if(!fr.error) fsg = fr.data || [];
     }catch(e){}
     return { rows: all, codes: codes, fsg: fsg };
@@ -7208,6 +7219,19 @@ var RELIEF = (function(){
   }
 
   // ---------- payroll & commissions ----------
+  // Supabase returns at most 1,000 rows per request, so read big tables a page at a time (newer weeks were being cut off).
+  async function fetchAllPaged(table, orderCol, asc, fields){
+    var all = [], from = 0, size = 1000;
+    for(;;){
+      var r = await sb.from(table).select(fields || "*").order(orderCol, {ascending: asc}).order("id", {ascending: true}).range(from, from + size - 1);
+      if(r.error) return { error: r.error, data: all };
+      var d = r.data || [];
+      all = all.concat(d);
+      if(d.length < size) break;
+      from += size;
+    }
+    return { error: null, data: all };
+  }
   var loadedPayroll = false;
   async function loadPayroll(){
     if(loadedPayroll) return;
@@ -7215,11 +7239,11 @@ var RELIEF = (function(){
     var errBox = document.getElementById("pay-err");
     var view = document.getElementById("pay-view");
     try{
-      var payRes = await sb.from("payroll_data").select("*").order("check_date", {ascending:true});
+      var payRes = await fetchAllPaged("payroll_data", "check_date", true);
       if(payRes.error) throw payRes.error;
       var payroll = payRes.data || [];
 
-      var fsgRes = await sb.from("fsg_commission").select("*").order("check_date", {ascending:false});
+      var fsgRes = await fetchAllPaged("fsg_commission", "check_date", false);
       if(fsgRes.error) throw fsgRes.error;
       var fsg = fsgRes.data || [];
 
@@ -7376,8 +7400,6 @@ var RELIEF = (function(){
         onRender: renderFsgRows
       });
 
-      renderBillsSection();
-
       loadingRow.hidden = true;
       view.hidden = false;
       document.getElementById("paytools-loading").hidden = true;
@@ -7431,9 +7453,9 @@ var RELIEF = (function(){
     return (one.state || state || "") + ":" + one.office_code;
   }
   var FSG_TYPED_ONLY = ["84 Kings Mountain", "84 Statesville", "84 Coal Center"];
-  function computeBillLines(week){
+  function computeBillLines(week, payRows, fsgRows){
     var wcLines = [];
-    payrollDataCache.forEach(function(p){
+    (payRows || []).forEach(function(p){
       if(p.check_date !== week) return;
       var amt = Number(p.workers_comp);
       if(!amt) return;
@@ -7448,7 +7470,7 @@ var RELIEF = (function(){
       });
     });
     var fsgLines = [];
-    fsgDataCache.forEach(function(f){
+    (fsgRows || []).forEach(function(f){
       if(f.check_date !== week) return;
       // Locations with an "Owed to S4L" amount are invoiced to Frontier Solutions Group in QuickBooks
       // (customer invoice, with the location's class), so they are NOT on this bill. The bill is the
@@ -7469,8 +7491,48 @@ var RELIEF = (function(){
     return { wc: wcLines, fsg: fsgLines };
   }
 
+  // The week and rows the Bills panel is working from: this page's parsed files if they are for the chosen check date,
+  // otherwise what is already saved for that date.
+  var billsData = { week: "", pay: [], fsg: [], source: "" };
+  var billsReq = 0;
+  async function billsRefresh(){
+    var wkEl = document.getElementById("upl-week-input");
+    var week = wkEl ? wkEl.value : "";
+    var my = ++billsReq;
+    if(!week){ billsData = { week: "", pay: [], fsg: [], source: "" }; renderBillsPreview(); return; }
+    var staged = uplPayrollRows.length && uplPayrollRows[0].check_date === week;
+    var pay, fsg, source;
+    if(staged){ pay = uplPayrollRows; fsg = uplFsgRows; source = "from the files parsed on this page"; }
+    else{
+      try{
+        var pr = await sb.from("payroll_data").select("*").eq("check_date", week);
+        var fr = await sb.from("fsg_commission").select("*").eq("check_date", week);
+        if(my !== billsReq) return;
+        pay = (pr.data || []).filter(function(p){ return !p.is_deleted; });
+        fsg = (fr.data || []).filter(function(f){ return !f.is_deleted; });
+        source = (pay.length || fsg.length) ? "from what is saved for that date" : "nothing saved for that date yet";
+      }catch(e){ pay = []; fsg = []; source = "couldn\u2019t read saved data"; }
+    }
+    if(my !== billsReq) return;
+    billsData = { week: week, pay: pay, fsg: fsg, source: source };
+    renderBillsPreview();
+    ensureBillLocs().then(function(){ if(my === billsReq) renderBillsPreview(); });
+  }
+  var billNosWeek = "";
+  function resetBillNos(week){
+    var a = document.getElementById("bills-no-wc"), b = document.getElementById("bills-no-s4l");
+    if(!a || !b || billNosWeek === week) return;
+    billNosWeek = week;
+    if(typeof billsQboConfirm !== "undefined" && billsQboConfirm){ clearTimeout(billsQboConfirm); billsQboConfirm = null; var bb = document.getElementById("bills-qbo-btn"); if(bb) bb.textContent = "Send bills to QuickBooks"; }
+    a.value = "WC-" + week.replace(/-/g, ""); b.value = "S4L-" + week.replace(/-/g, "");
+  }
+  function billNo(prefix, week){
+    var el = document.getElementById(prefix === "WC" ? "bills-no-wc" : "bills-no-s4l");
+    var v = el ? String(el.value || "").trim() : "";
+    return v || (prefix + "-" + week.replace(/-/g, ""));
+  }
   function buildBillsCsv(week){
-    var lines = computeBillLines(week);
+    var lines = computeBillLines(week, billsData.pay, billsData.fsg);
     var dateStr = fmtDateMDY(week);
     var rows = [];
     rows.push(csvRow(["*Bill Number","*Vendor","Mailing Address","Terms","*Bill Date","Due Date","Location","Memo",
@@ -7478,7 +7540,7 @@ var RELIEF = (function(){
 
     function addBill(prefix, vendor, memo, items){
       if(!items.length) return;
-      var billNumber = prefix + "-" + week.replace(/-/g, "");
+      var billNumber = billNo(prefix, week);
       items.forEach(function(item, idx){
         if(idx === 0){
           rows.push(csvRow([billNumber, vendor, "", BILL_TERMS, dateStr, dateStr, "", memo,
@@ -7495,37 +7557,21 @@ var RELIEF = (function(){
     return rows.join("\r\n") + "\r\n";
   }
 
-  function populateBillsWeekSelect(){
-    var select = document.getElementById("bills-week-select");
-    if(!select) return;
-    var weeks = uniqueSorted(
-      payrollDataCache.map(function(p){ return p.check_date; })
-        .concat(fsgDataCache.map(function(f){ return f.check_date; }))
-    ).filter(Boolean).reverse();
-    var prevValue = select.value;
-    select.innerHTML = "";
-    weeks.forEach(function(w){
-      var opt = document.createElement("option");
-      opt.value = w;
-      opt.textContent = "Week of " + fmtDate(w);
-      select.appendChild(opt);
-    });
-    if(prevValue && weeks.indexOf(prevValue) !== -1) select.value = prevValue;
-    else if(weeks.length) select.value = weeks[0];
-  }
-
   function renderBillsPreview(){
-    var select = document.getElementById("bills-week-select");
     var body = document.querySelector("#bills-preview-table tbody");
     var totalsEl = document.getElementById("bills-preview-totals");
-    if(!select || !body || !totalsEl) return;
-    var week = select.value;
+    var labelEl = document.getElementById("bills-week-label");
+    if(!body || !totalsEl) return;
+    var week = billsData.week;
     body.innerHTML = "";
     if(!week){
-      totalsEl.textContent = "No payroll or FSG commission weeks on file yet.";
+      totalsEl.textContent = "Set the week ending (check date) at the top of this page to see this week\u2019s bills.";
+      if(labelEl) labelEl.textContent = "";
       return;
     }
-    var lines = computeBillLines(week);
+    resetBillNos(week);
+    if(labelEl) labelEl.textContent = "Check date " + fmtDate(week) + " \u00b7 " + billsData.source;
+    var lines = computeBillLines(week, billsData.pay, billsData.fsg);
     function addRows(vendor, items){
       items.forEach(function(item){
         var tr = document.createElement("tr");
@@ -7542,7 +7588,7 @@ var RELIEF = (function(){
     addRows(FSG_VENDOR, lines.fsg);
     if(!lines.wc.length && !lines.fsg.length){
       var emptyRow = document.createElement("tr");
-      emptyRow.innerHTML = '<td colspan="5" class="empty-cell">No workers\' comp or FSG commission amounts recorded for this week.</td>';
+      emptyRow.innerHTML = '<td colspan="5" class="empty-cell">No workers\' comp or FSG commission amounts for this check date yet. Parse this week\u2019s files above.</td>';
       body.appendChild(emptyRow);
     }
     var wcTotal = lines.wc.reduce(function(s,l){ return s + l.amount; }, 0);
@@ -7552,18 +7598,11 @@ var RELIEF = (function(){
       (noClass ? "   ·   " + noClass + " line(s) have no class code (no office code on that location)" : "");
   }
 
-  function renderBillsSection(){
-    populateBillsWeekSelect();
-    renderBillsPreview();
-    ensureBillLocs().then(renderBillsPreview);
-  }
-
   async function downloadBillsCsv(){
     await ensureBillLocs();
-    var select = document.getElementById("bills-week-select");
-    var week = select && select.value;
+    var week = billsData.week;
     if(!week) return;
-    var lines = computeBillLines(week);
+    var lines = computeBillLines(week, billsData.pay, billsData.fsg);
     if(!lines.wc.length && !lines.fsg.length){
       window.alert("No workers' comp or FSG commission amounts found for that week — nothing to export.");
       return;
@@ -7582,10 +7621,10 @@ var RELIEF = (function(){
 
   // the weekly bills as QuickBooks bill objects (same lines as the CSV)
   function billsPayloads(week){
-    var lines = computeBillLines(week), dateStr = fmtDateMDY(week), out = [];
+    var lines = computeBillLines(week, billsData.pay, billsData.fsg), dateStr = fmtDateMDY(week), out = [];
     function mk(prefix, vendor, memo, items){
       if(!items.length) return;
-      out.push({ doc_number: prefix + "-" + week.replace(/-/g, ""), vendor: vendor, txn_date: week, due_date: week, terms: BILL_TERMS, memo: memo,
+      out.push({ doc_number: billNo(prefix, week), vendor: vendor, txn_date: week, due_date: week, terms: BILL_TERMS, memo: memo,
         lines: items.map(function(it){ return { account: it.category, description: it.description, amount: round2(it.amount), class: it.klass || "" }; }) });
     }
     mk("WC", WC_VENDOR, "Weekly workers' comp premium \u2014 week ending " + dateStr, lines.wc);
@@ -7596,8 +7635,8 @@ var RELIEF = (function(){
   async function billsSendQbo(){
     var btn = document.getElementById("bills-qbo-btn"), st = document.getElementById("bills-qbo-status");
     function say(t, c){ st.textContent = t; st.style.color = c || "var(--text-secondary)"; }
-    var select = document.getElementById("bills-week-select"), week = select && select.value;
-    if(!week){ say("Pick a week first.", "var(--critical)"); return; }
+    var week = billsData.week;
+    if(!week){ say("Set the week ending (check date) first.", "var(--critical)"); return; }
     await ensureBillLocs();
     var bills = billsPayloads(week);
     if(!bills.length){ say("No workers' comp or FSG commission amounts for that week \u2014 nothing to send.", "var(--critical)"); return; }
@@ -7624,11 +7663,6 @@ var RELIEF = (function(){
   }
   var billsQboBtnEl = document.getElementById("bills-qbo-btn");
   if(billsQboBtnEl) billsQboBtnEl.addEventListener("click", billsSendQbo);
-  if(billsWeekSelectEl0()) billsWeekSelectEl0().addEventListener("change", function(){ if(billsQboConfirm){ clearTimeout(billsQboConfirm); billsQboConfirm = null; } var b = document.getElementById("bills-qbo-btn"); if(b) b.textContent = "Send bills to QuickBooks"; });
-  function billsWeekSelectEl0(){ return document.getElementById("bills-week-select"); }
-
-  var billsWeekSelectEl = document.getElementById("bills-week-select");
-  if(billsWeekSelectEl) billsWeekSelectEl.addEventListener("change", renderBillsPreview);
   var billsDownloadBtnEl = document.getElementById("bills-download-btn");
   if(billsDownloadBtnEl) billsDownloadBtnEl.addEventListener("click", downloadBillsCsv);
 
@@ -8241,6 +8275,7 @@ var RELIEF = (function(){
       uplFsgRows = fsgRows;
       uplRenderPreview(warnings);
       uplRenderQb(checkDate);
+      billsRefresh();
     }catch(err){
       errBox.textContent = (err && err.message) ? err.message : "Couldn't parse those files.";
       errBox.style.display = "block";
@@ -8475,6 +8510,7 @@ var RELIEF = (function(){
       statusEl.textContent = "Saved " + uplPayrollRows.length + " payroll row(s) and " + uplFsgRows.length + " FSG row(s).";
       statusEl.style.color = "var(--good)";
       refreshPayroll();
+      billsRefresh();
       return true;
     }catch(err){
       statusEl.textContent = "Couldn't save: " + ((err && err.message) || "unknown error");
@@ -10866,16 +10902,16 @@ var RELIEF = (function(){
     uplInited = true;
     var weekInput = document.getElementById("upl-week-input");
     if(!weekInput.value){
-      // default to the most recent Friday
+      // default to this week's check date: the coming Friday (today, if it is Friday)
       var d = new Date();
-      var day = d.getDay(); // 0=Sun..6=Sat
-      var diff = (day >= 5) ? (day - 5) : (day + 2);
-      d.setDate(d.getDate() - diff);
-      weekInput.value = d.toISOString().slice(0,10);
+      d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+      weekInput.value = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
     }
     document.getElementById("upl-review-btn").addEventListener("click", uplReviewAll);
     weekInput.addEventListener("change", uplLoadTyped);
+    weekInput.addEventListener("change", billsRefresh);
     uplLoadTyped();
+    billsRefresh();
     document.getElementById("upl-all-btn").addEventListener("click", uplUpdateAll);
     document.getElementById("bs-read-btn").addEventListener("click", function(){ bsRead(); });
     document.getElementById("bs-qbo-btn").addEventListener("click", bsFromQbo);
