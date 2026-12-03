@@ -962,6 +962,7 @@
       <div class="wrap">
         <div class="at-tabs" style="display:flex; gap:6px; margin-bottom:16px;">
           <button class="pill active" type="button" data-attab="jobs">Jobs</button>
+          <button class="pill admin-only" type="button" data-attab="relief" hidden>Material relief</button>
           <button class="pill admin-only" type="button" data-attab="settings" hidden>Settings</button>
         </div>
 
@@ -1059,6 +1060,70 @@
             <div id="at-attn"></div>
           </section>
         </div>
+        </div>
+
+        <div id="at-tab-relief" hidden>
+          <div class="panel-row" style="grid-template-columns:1fr;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">Material relief &mdash; post a job&rsquo;s materials to QuickBooks inventory</div>
+                  <div class="panel-sub">Add the <strong>Material Summary</strong> file for each job. The site turns its lumber into the lengths QuickBooks actually stocks (short pieces are combined into whole boards, odd lengths sized to the nearest stocked length, quantities rounded up to whole pieces) and posts <strong>two inventory adjustments in All Truss</strong>: lumber to <strong>51005 Dimensional Lumber</strong> and plates to <strong>51010 Metal Connector Plates</strong> (Ag jobs relieve Eagle plates, all others Mitek). You review everything before it posts, and a posted adjustment can be undone below.</div>
+                </div>
+              </div>
+              <div id="rl-qbo-status" style="font-size:13px; color:var(--text-secondary);"></div>
+              <div class="login-msg err" id="rl-err" style="display:none; margin-top:10px;"></div>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">1. Stocked lengths &mdash; from your monthly Inventory workbook</div>
+                  <div class="panel-sub">A length counts as stocked when it has a positive beginning or ending balance on the workbook&rsquo;s <strong>Inventory</strong> tab. Load the newest workbook each month so the site knows what is stocked. Anything not stocked is converted by the cutting and sizing rules.</div>
+                </div>
+              </div>
+              <div id="rl-stocked-info" style="font-size:13px; margin-bottom:10px;"></div>
+              <div class="upl-row">
+                <div class="crud-field"><label for="rl-inv-file">Inventory workbook (.xlsx)</label><input type="file" id="rl-inv-file" accept=".xlsx,.xlsm"></div>
+                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-primary" id="rl-inv-read" style="width:auto;">Read workbook</button></div>
+              </div>
+              <div id="rl-inv-preview" hidden style="margin-top:12px; font-size:13px;"></div>
+              <details id="rl-stocked-list" style="margin-top:12px;" hidden><summary style="cursor:pointer; font-size:13px; color:var(--text-secondary);">Show the stocked lengths</summary><div id="rl-stocked-body" style="margin-top:8px; font-size:13px; line-height:1.7;"></div></details>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">2. Jobs to relieve</div>
+                  <div class="panel-sub">Choose one or more Material Summary files (.csv), one per job. Nothing goes to QuickBooks until you review and confirm.</div>
+                </div>
+              </div>
+              <div class="upl-row">
+                <div class="crud-field"><label for="rl-files">Material Summary files (.csv)</label><input type="file" id="rl-files" accept=".csv" multiple></div>
+                <div class="crud-field"><label for="rl-date">Adjustment date</label><input type="date" id="rl-date"></div>
+                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-sm" id="rl-refresh">Refresh QuickBooks quantities</button></div>
+              </div>
+              <div class="row-actions" id="rl-bulk" style="margin-top:12px;" hidden>
+                <button type="button" class="btn-primary" id="rl-review-all" style="width:auto;">Review all ready jobs</button>
+                <button type="button" class="btn-primary" id="rl-post-all" style="width:auto;" hidden>Post reviewed jobs</button>
+                <span id="rl-bulk-status" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
+              </div>
+              <div id="rl-jobs" style="margin-top:14px;"></div>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head"><div><div class="panel-title">3. Posted adjustments</div><div class="panel-sub">Everything this site has posted to QuickBooks. Undo deletes the adjustment in QuickBooks and puts the quantities back; the file can then be posted again.</div></div></div>
+              <div class="table-scroll" style="max-height:420px; overflow:auto;">
+                <table class="data-table" id="rl-hist"><thead><tr><th>Posted</th><th>Reference</th><th>Type</th><th>Job</th><th>Adjustment date</th><th class="num-col">Items</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+              </div>
+            </section>
+          </div>
         </div>
 
         <div id="at-tab-settings" hidden>
@@ -1219,7 +1284,6 @@
         <button class="pill" type="button" data-section="paytools">Payroll tools</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
-        <button class="pill admin-only" type="button" data-section="relief" hidden>Material relief</button>
         <button class="pill admin-only" type="button" data-section="backfill" hidden>Backfill</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
         <button class="pill" type="button" data-section="mobile">Mobile summary</button>
@@ -2024,70 +2088,6 @@
           </div>
         </div>
 
-
-        <div class="view" id="view-relief" hidden>
-          <div class="panel-row" style="grid-template-columns:1fr;">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <div class="panel-title">Material relief &mdash; post a job&rsquo;s materials to QuickBooks inventory</div>
-                  <div class="panel-sub">Add the <strong>Material Summary</strong> file for each job. The site turns its lumber into the lengths QuickBooks actually stocks (short pieces are combined into whole boards, odd lengths sized to the nearest stocked length, quantities rounded up to whole pieces) and posts <strong>two inventory adjustments in All Truss</strong>: lumber to <strong>51005 Dimensional Lumber</strong> and plates to <strong>51010 Metal Connector Plates</strong> (Ag jobs relieve Eagle plates, all others Mitek). You review everything before it posts, and a posted adjustment can be undone below.</div>
-                </div>
-              </div>
-              <div id="rl-qbo-status" style="font-size:13px; color:var(--text-secondary);"></div>
-              <div class="login-msg err" id="rl-err" style="display:none; margin-top:10px;"></div>
-            </section>
-          </div>
-
-          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <div class="panel-title">1. Stocked lengths &mdash; from your monthly Inventory workbook</div>
-                  <div class="panel-sub">A length counts as stocked when it has a positive beginning or ending balance on the workbook&rsquo;s <strong>Inventory</strong> tab. Load the newest workbook each month so the site knows what is stocked. Anything not stocked is converted by the cutting and sizing rules.</div>
-                </div>
-              </div>
-              <div id="rl-stocked-info" style="font-size:13px; margin-bottom:10px;"></div>
-              <div class="upl-row">
-                <div class="crud-field"><label for="rl-inv-file">Inventory workbook (.xlsx)</label><input type="file" id="rl-inv-file" accept=".xlsx,.xlsm"></div>
-                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-primary" id="rl-inv-read" style="width:auto;">Read workbook</button></div>
-              </div>
-              <div id="rl-inv-preview" hidden style="margin-top:12px; font-size:13px;"></div>
-              <details id="rl-stocked-list" style="margin-top:12px;" hidden><summary style="cursor:pointer; font-size:13px; color:var(--text-secondary);">Show the stocked lengths</summary><div id="rl-stocked-body" style="margin-top:8px; font-size:13px; line-height:1.7;"></div></details>
-            </section>
-          </div>
-
-          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <div class="panel-title">2. Jobs to relieve</div>
-                  <div class="panel-sub">Choose one or more Material Summary files (.csv), one per job. Nothing goes to QuickBooks until you review and confirm.</div>
-                </div>
-              </div>
-              <div class="upl-row">
-                <div class="crud-field"><label for="rl-files">Material Summary files (.csv)</label><input type="file" id="rl-files" accept=".csv" multiple></div>
-                <div class="crud-field"><label for="rl-date">Adjustment date</label><input type="date" id="rl-date"></div>
-                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-sm" id="rl-refresh">Refresh QuickBooks quantities</button></div>
-              </div>
-              <div class="row-actions" id="rl-bulk" style="margin-top:12px;" hidden>
-                <button type="button" class="btn-primary" id="rl-review-all" style="width:auto;">Review all ready jobs</button>
-                <button type="button" class="btn-primary" id="rl-post-all" style="width:auto;" hidden>Post reviewed jobs</button>
-                <span id="rl-bulk-status" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
-              </div>
-              <div id="rl-jobs" style="margin-top:14px;"></div>
-            </section>
-          </div>
-
-          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
-            <section class="panel">
-              <div class="panel-head"><div><div class="panel-title">3. Posted adjustments</div><div class="panel-sub">Everything this site has posted to QuickBooks. Undo deletes the adjustment in QuickBooks and puts the quantities back; the file can then be posted again.</div></div></div>
-              <div class="table-scroll" style="max-height:420px; overflow:auto;">
-                <table class="data-table" id="rl-hist"><thead><tr><th>Posted</th><th>Reference</th><th>Type</th><th>Job</th><th>Adjustment date</th><th class="num-col">Items</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
-              </div>
-            </section>
-          </div>
-        </div>
 
         <div class="view" id="view-backfill" hidden>
           <div class="panel-row" style="grid-template-columns:1fr;">
@@ -4620,7 +4620,7 @@ var RELIEF = (function(){
   }
 
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "relief", "backfill", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
@@ -4642,7 +4642,6 @@ var RELIEF = (function(){
     else if(sec === "qbinv") qbiInit();
     else if(sec === "settings") stInit();
     else if(sec === "backfill") bfInit();
-    else if(sec === "relief") rlInit();
     else if(sec === "mobile") loadDashboard().then(renderMobileSummary);
   }
   sectionPills.forEach(function(btn){
@@ -10142,9 +10141,11 @@ var RELIEF = (function(){
   }
 
   function atShowTab(name){
-    if(name === "settings" && !isAdmin()) name = "jobs";
+    if((name === "settings" || name === "relief") && !isAdmin()) name = "jobs";
     document.getElementById("at-tab-jobs").hidden = (name !== "jobs");
+    document.getElementById("at-tab-relief").hidden = (name !== "relief");
     document.getElementById("at-tab-settings").hidden = (name !== "settings");
+    if(name === "relief") rlInit();
     Array.prototype.forEach.call(document.querySelectorAll(".at-tabs .pill"), function(b){ b.classList.toggle("active", b.getAttribute("data-attab") === name); });
   }
   Array.prototype.forEach.call(document.querySelectorAll(".at-tabs .pill"), function(b){
