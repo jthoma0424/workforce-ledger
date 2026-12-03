@@ -93,7 +93,7 @@
 
   /* ---------- shell ---------- */
   #app{min-height:100vh; display:flex; flex-direction:column;}
-  .wrap{width:100%; max-width:1080px; margin:0 auto; padding-inline:20px;}
+  .wrap{width:100%; max-width:1840px; margin:0 auto; padding-inline:28px;}
 
   header.topbar{
     position:sticky; top:0; z-index:20;
@@ -835,6 +835,27 @@
   .rl-job td.neg{color:var(--critical); font-weight:600;}
   .rl-line{display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:5px 0; font-size:13px;}
   .rl-line select{max-width:300px;}
+
+  /* ---- one table typeface everywhere (same as the bank balances table) ---- */
+  table.data-table td, .fin-view table.loc td, .fin-view table.week-grid td, .fin-view table.m-table td{
+    font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:13.5px; font-variant-numeric:tabular-nums;
+  }
+  table.data-table td{color:var(--text-primary);}
+  table.data-table th, .fin-view table.loc th, .fin-view table.week-grid th, .fin-view table.m-table th{
+    font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  .fin-view table.loc td.state-cell{font-size:13.5px;}
+  .fin-view tr.office-row td{font-size:12.5px;}
+  table.data-table td.num, table.data-table td.num-col{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;}
+  .panel-row > *, .panel{min-width:0;}
+  /* ---- horizontal scrollbar that stays at the bottom of the screen while a wide table is on screen ---- */
+  .has-sbar{scrollbar-width:none;}
+  .has-sbar::-webkit-scrollbar{display:none;}
+  .sticky-hbar{position:sticky; bottom:0; z-index:6; overflow-x:auto; overflow-y:hidden; height:16px; margin-top:2px; background:var(--surface-1); border-top:1px solid var(--border);}
+  .sticky-hbar > div{height:1px;}
+  .sticky-hbar::-webkit-scrollbar{height:12px;}
+  .sticky-hbar::-webkit-scrollbar-track{background:var(--border);}
+  .sticky-hbar::-webkit-scrollbar-thumb{background:var(--muted, #9aa3ad); border-radius:6px; border:2px solid var(--border);}
 </style>
 </head>
 <body>
@@ -4649,6 +4670,44 @@ var RELIEF = (function(){
     rl.jobs.forEach(function(j){ j.msg = keep[j.id] || j.msg; });
     rlRenderJobs();
   }
+
+
+  // ---------- sticky horizontal scrollbar for wide tables ----------
+  // A wide table's own scrollbar sits under its last row, which can be far below the screen. Give each wide table a
+  // matching bar that stays pinned to the bottom of the window while any part of the table is showing.
+  (function(){
+    var SEL = ".table-scroll, .scroll-x";
+    function sync(el){
+      var bar = el.__hbar; if(!bar) return;
+      var wide = el.scrollWidth > el.clientWidth + 2;
+      bar.style.display = wide ? "block" : "none";
+      el.classList.toggle("has-sbar", wide);
+      if(wide){ bar.firstChild.style.width = el.scrollWidth + "px"; }
+    }
+    function attach(el){
+      if(el.__hbar || !el.parentNode) return;
+      var bar = document.createElement("div"); bar.className = "sticky-hbar"; bar.appendChild(document.createElement("div"));
+      el.parentNode.insertBefore(bar, el.nextSibling);
+      el.__hbar = bar;
+      var lock = false;
+      el.addEventListener("scroll", function(){ if(lock){ lock = false; return; } if(bar.scrollLeft !== el.scrollLeft){ lock = true; bar.scrollLeft = el.scrollLeft; } });
+      bar.addEventListener("scroll", function(){ if(lock){ lock = false; return; } if(el.scrollLeft !== bar.scrollLeft){ lock = true; el.scrollLeft = bar.scrollLeft; } });
+      if(window.ResizeObserver){
+        var ro = new ResizeObserver(function(){ sync(el); });
+        ro.observe(el); if(el.firstElementChild) ro.observe(el.firstElementChild);
+      }
+      sync(el);
+    }
+    var queued = false;
+    function scan(){
+      queued = false;
+      Array.prototype.forEach.call(document.querySelectorAll(SEL), function(el){ attach(el); sync(el); });
+    }
+    function queue(){ if(!queued){ queued = true; (window.requestAnimationFrame || setTimeout)(scan); } }
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", queue);
+    queue();
+  })();
 
   // ---------- section nav ----------
   var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
