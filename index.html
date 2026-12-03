@@ -10599,12 +10599,31 @@ var RELIEF = (function(){
     });
     return { ok: ok, bad: bad };
   }
+  // Send in small groups so no single request runs long enough to time out; results come back as one list.
+  async function qbiCallChunks(action, sel, progress){
+    var out = { results: [] }, size = 4;
+    for(var i = 0; i < sel.length; i += size){
+      if(progress) progress(Math.min(i + size, sel.length), sel.length);
+      var part = sel.slice(i, i + size);
+      var res;
+      try{ res = await qbiCall(action, { invoices: part.map(qbiPayload) }); }
+      catch(e){
+        // keep what already went through; mark the rest so nothing is lost or guessed at
+        var done = out.results.length;
+        e.message = (done ? done + " of " + sel.length + " were already handled before this error. " : "") + e.message + (action === "send" ? " Some of the last group may still have reached QuickBooks: run Check again and any that did will show as already in QuickBooks." : "");
+        e.partial = out; throw e;
+      }
+      out.env = res.env; out.dry_run = res.dry_run;
+      out.results = out.results.concat(res.results);
+    }
+    return out;
+  }
   async function qbiCheck(){
     var why = qbiNotReady(); if(why){ qbiSetStatus(why, "var(--critical)"); return; }
     var sel = qbiSelected();
     qbiBusy = true; qbiSummary(); qbiSetStatus("Checking with QuickBooks…"); qbiShowErr("");
     try{
-      var res = await qbiCall("validate", { invoices: sel.map(qbiPayload) });
+      var res = await qbiCallChunks("validate", sel, function(n, t){ qbiSetStatus("Checking with QuickBooks… " + n + " of " + t); });
       var c = qbiApplyResults(sel, res);
       qbiSetStatus(c.ok + " ready, " + c.bad + " need attention.", c.bad ? "var(--critical)" : "var(--good)");
     }catch(e){ qbiShowErr(e.message); }
@@ -10628,7 +10647,9 @@ var RELIEF = (function(){
     qbiClearConfirm();
     qbiBusy = true; btn.textContent = "Sending…"; qbiSummary(); qbiShowErr(""); qbiSetStatus("");
     try{
-      var res = await qbiCall("send", { invoices: sel.map(qbiPayload) });
+      var res;
+      try{ res = await qbiCallChunks("send", sel, function(n, t){ btn.textContent = "Sending… " + n + " of " + t; }); }
+      catch(e){ if(e.partial && e.partial.results.length){ qbiApplyResults(sel, e.partial); qbiRender(); } throw e; }
       var c = qbiApplyResults(sel, res);
       if(document.getElementById("qbi-save-map").checked){
         var saves = sel.filter(function(r){ return r.done && r.customer; }).map(function(r){
