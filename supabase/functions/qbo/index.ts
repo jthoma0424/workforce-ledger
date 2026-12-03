@@ -436,6 +436,16 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
     cache.set(k, id);
     return id as string | null;
   }
+  // QuickBooks tracks classes either once per invoice or once per line (Settings > Advanced). The class is only kept
+  // if it's sent where the company expects it, so read that setting and send it there (both places if we can't tell).
+  let classPerTxn = true, classPerLine = true;
+  try {
+    const pr = await qbo(key, "preferences");
+    const a = pr?.Preferences?.AccountingInfoPrefs;
+    if (a && (a.ClassTrackingPerTxn !== undefined || a.ClassTrackingPerTxnLine !== undefined)) {
+      classPerTxn = !!a.ClassTrackingPerTxn; classPerLine = !!a.ClassTrackingPerTxnLine;
+    }
+  } catch (_e) { /* keep both */ }
   const results: any[] = [];
   const seen = new Set<string>();
   for (const inv of invoices) {
@@ -443,22 +453,30 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
     try {
       const doc = String(inv.doc_number ?? "").trim();
       if (!doc) throw new Error("Invoice number is blank.");
-      if (seen.has(doc)) throw new Error("Invoice number " + doc + " appears twice in this batch.");
-      seen.add(doc);
       const amount = Math.round(Number(inv.amount) * 100) / 100;
+      // The same number may legitimately repeat (different customers). Only an identical invoice twice in one batch is a mistake.
+      const batchKey = doc + "|" + String(inv.customer ?? "") + "|" + amount.toFixed(2);
+      if (seen.has(batchKey)) throw new Error("Invoice " + doc + " for " + inv.customer + " appears twice in this batch.");
+      seen.add(batchKey);
       if (!(amount > 0)) throw new Error("Amount must be greater than zero.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(inv.txn_date ?? "")) throw new Error("Invoice date is missing.");
       if (!inv.customer) throw new Error("Pick a QuickBooks customer.");
       if (!inv.item) throw new Error("Pick an item (product/service).");
 
-      // already sent? (our log first, then QuickBooks itself)
-      const { data: logged } = await admin.from("qbo_invoice_log").select("qbo_id,created_at").eq("realm_id", conn.realm_id).eq("doc_number", doc).maybeSingle();
-      if (logged) { r.status = "exists"; r.qbo_id = logged.qbo_id; throw new Error("Invoice " + doc + " was already sent from this site on " + String(logged.created_at).slice(0, 10) + "."); }
-      const existing = await query(key, `select Id from Invoice where DocNumber = '${esc(doc)}'`);
-      if (existing.Invoice?.length) { r.status = "exists"; r.qbo_id = existing.Invoice[0].Id; throw new Error("Invoice " + doc + " is already in QuickBooks."); }
-
       const customerId = await lookup("Customer", "FullyQualifiedName", inv.customer);
       if (!customerId) throw new Error(`QuickBooks has no customer named "${inv.customer}".`);
+
+      // Already sent? The invoice NUMBER alone doesn't count (numbers can repeat across customers):
+      // it's a repeat only if the same number went in for the same customer and amount.
+      const { data: loggedRows } = await admin.from("qbo_invoice_log").select("qbo_id,created_at,customer,amount")
+        .eq("realm_id", conn.realm_id).eq("doc_number", doc).eq("customer", inv.customer);
+      const logged = (loggedRows ?? []).find((x: any) => Math.abs(Number(x.amount) - amount) < 0.005);
+      if (logged) { r.status = "exists"; r.qbo_id = logged.qbo_id; throw new Error("Invoice " + doc + " for " + inv.customer + " (" + amount.toFixed(2) + ") was already sent from this site on " + String(logged.created_at).slice(0, 10) + "."); }
+      const existing = await query(key, `select Id, TotalAmt from Invoice where DocNumber = '${esc(doc)}' and CustomerRef = '${esc(customerId)}'`);
+      const same = (existing.Invoice ?? []).find((x: any) => Math.abs(Number(x.TotalAmt) - amount) < 0.005);
+      if (same) { r.status = "exists"; r.qbo_id = same.Id; throw new Error("Invoice " + doc + " for " + inv.customer + " (" + amount.toFixed(2) + ") is already in QuickBooks."); }
+      const sameNumber = await query(key, `select Id from Invoice where DocNumber = '${esc(doc)}'`);
+      if (sameNumber.Invoice?.length) r.note = "QuickBooks already has an invoice numbered " + doc + " (a different customer or amount), so this will be added as another one with the same number.";
       const itemName = inv.item;
       const itemId = await lookup("Item", itemName.includes(":") ? "FullyQualifiedName" : "Name", itemName);
       if (!itemId) throw new Error(`QuickBooks has no item named "${itemName}".`);
@@ -479,21 +497,37 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
           Description: inv.description || "",
           SalesItemLineDetail: {
             ItemRef: { value: itemId }, Qty: 1, UnitPrice: amount, ServiceDate: inv.txn_date,
-            ...(classId ? { ClassRef: { value: classId } } : {}),
+            ...(classId && classPerLine ? { ClassRef: { value: classId } } : {}),
           },
         }],
       };
+      if (classId && classPerTxn) payload.ClassRef = { value: classId };
       if (termId) payload.SalesTermRef = { value: termId };
       if (inv.due_date && /^\d{4}-\d{2}-\d{2}$/.test(inv.due_date)) payload.DueDate = inv.due_date;
       if (deptId) payload.DepartmentRef = { value: deptId };
 
       if (dryRun) { r.ok = true; r.status = "ready"; }
       else {
-        const created = await qbo(key, "invoice", { method: "POST", body: JSON.stringify(payload) });
-        const made = created.Invoice;
-        r.ok = true; r.status = "created"; r.qbo_id = made?.Id; r.total = made?.TotalAmt;
+        // If QuickBooks itself refuses a repeated number (its duplicate-number setting), add a suffix (-2, -3, ...) and say so.
+        let usedDoc = doc, made: any = null;
+        for (let n = 1; n <= 9 && !made; n++) {
+          if (n > 1) { usedDoc = (doc.slice(0, 21 - String("-" + n).length) + "-" + n); payload.DocNumber = usedDoc; }
+          try {
+            const created = await qbo(key, "invoice", { method: "POST", body: JSON.stringify(payload) });
+            made = created.Invoice;
+          } catch (e) {
+            if (!/duplicate|already (exists|used)|6140/i.test((e as Error).message) || n === 9) throw e;
+          }
+        }
+        if (usedDoc !== doc) r.note = "QuickBooks wouldn't accept the repeated number " + doc + ", so it was entered as " + usedDoc + ".";
+        r.ok = true; r.status = "created"; r.qbo_id = made?.Id; r.total = made?.TotalAmt; r.doc_used = usedDoc;
+        if (classId) {
+          const kept = made?.ClassRef?.value === classId || (made?.Line ?? []).some((l: any) => l?.SalesItemLineDetail?.ClassRef?.value === classId);
+          r.class_saved = kept;
+          if (!kept) r.warning = "QuickBooks accepted the invoice but did not keep the class " + inv.class + ". Check Settings > Advanced > Categories > Track classes.";
+        }
         const { error } = await admin.from("qbo_invoice_log").insert({
-          realm_id: conn.realm_id, env: ENV, doc_number: doc, qbo_id: made?.Id, customer: inv.customer, amount,
+          realm_id: conn.realm_id, env: ENV, doc_number: usedDoc, qbo_id: made?.Id, customer: inv.customer, amount,
           txn_date: inv.txn_date, source_file: inv.source_file ?? null, created_by: userId,
         });
         if (error) r.warning = "Created in QuickBooks, but the site's log didn't save: " + error.message;
