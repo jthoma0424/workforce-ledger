@@ -10593,8 +10593,8 @@ var RELIEF = (function(){
     var ok = 0, bad = 0;
     res.results.forEach(function(x, i){
       var r = sel[i]; if(!r) return;
-      if(x.ok && x.status === "created"){ r.done = true; r.send = false; r.status = "Created in QuickBooks (id " + x.qbo_id + ")" + (x.warning ? " — " + x.warning : ""); r.statusKind = "ok"; ok++; }
-      else if(x.ok){ r.status = "Ready"; r.statusKind = "ok"; ok++; }
+      if(x.ok && x.status === "created"){ r.done = true; r.send = false; r.status = "Created in QuickBooks (id " + x.qbo_id + ")" + (x.note ? " — " + x.note : "") + (x.warning ? " — " + x.warning : ""); r.statusKind = "ok"; ok++; }
+      else if(x.ok){ r.status = "Ready" + (x.note ? " — " + x.note : ""); r.statusKind = "ok"; ok++; }
       else { r.status = x.error || "Failed"; r.statusKind = "err"; bad++; if(x.status === "exists") r.send = false; }
     });
     return { ok: ok, bad: bad };
