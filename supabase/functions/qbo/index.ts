@@ -463,8 +463,18 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
       if (!inv.customer) throw new Error("Pick a QuickBooks customer.");
       if (!inv.item) throw new Error("Pick an item (product/service).");
 
+      // lookups are cached across the batch, so repeated customers/items/classes cost nothing after the first invoice
+      const itemName = inv.item;
       const customerId = await lookup("Customer", "FullyQualifiedName", inv.customer);
+      const itemId = customerId ? await lookup("Item", itemName.includes(":") ? "FullyQualifiedName" : "Name", itemName) : null;
+      const termId = customerId && itemId && inv.terms ? await lookup("Term", "Name", inv.terms) : null;
+      const classId = customerId && itemId && inv.class ? await lookup("Class", "FullyQualifiedName", inv.class) : null;
+      const deptId = customerId && itemId && inv.location ? await lookup("Department", "Name", inv.location) : null;
       if (!customerId) throw new Error(`QuickBooks has no customer named "${inv.customer}".`);
+      if (!itemId) throw new Error(`QuickBooks has no item named "${itemName}".`);
+      if (inv.terms && !termId) throw new Error(`QuickBooks has no terms named "${inv.terms}".`);
+      if (inv.class && !classId) throw new Error(`QuickBooks has no class named "${inv.class}".`);
+      if (inv.location && !deptId) throw new Error(`QuickBooks has no location named "${inv.location}".`);
 
       // Already sent? The invoice NUMBER alone doesn't count (numbers can repeat across customers):
       // it's a repeat only if the same number went in for the same customer and amount.
@@ -472,21 +482,11 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
         .eq("realm_id", conn.realm_id).eq("doc_number", doc).eq("customer", inv.customer);
       const logged = (loggedRows ?? []).find((x: any) => Math.abs(Number(x.amount) - amount) < 0.005);
       if (logged) { r.status = "exists"; r.qbo_id = logged.qbo_id; throw new Error("Invoice " + doc + " for " + inv.customer + " (" + amount.toFixed(2) + ") was already sent from this site on " + String(logged.created_at).slice(0, 10) + "."); }
-      const existing = await query(key, `select Id, TotalAmt from Invoice where DocNumber = '${esc(doc)}' and CustomerRef = '${esc(customerId)}'`);
-      const same = (existing.Invoice ?? []).find((x: any) => Math.abs(Number(x.TotalAmt) - amount) < 0.005);
+      const existing = await query(key, `select Id, TotalAmt, CustomerRef from Invoice where DocNumber = '${esc(doc)}'`);
+      const withNumber = existing.Invoice ?? [];
+      const same = withNumber.find((x: any) => String(x.CustomerRef?.value) === String(customerId) && Math.abs(Number(x.TotalAmt) - amount) < 0.005);
       if (same) { r.status = "exists"; r.qbo_id = same.Id; throw new Error("Invoice " + doc + " for " + inv.customer + " (" + amount.toFixed(2) + ") is already in QuickBooks."); }
-      const sameNumber = await query(key, `select Id from Invoice where DocNumber = '${esc(doc)}'`);
-      if (sameNumber.Invoice?.length) r.note = "QuickBooks already has an invoice numbered " + doc + " (a different customer or amount), so this will be added as another one with the same number.";
-      const itemName = inv.item;
-      const itemId = await lookup("Item", itemName.includes(":") ? "FullyQualifiedName" : "Name", itemName);
-      if (!itemId) throw new Error(`QuickBooks has no item named "${itemName}".`);
-      const termId = inv.terms ? await lookup("Term", "Name", inv.terms) : null;
-      if (inv.terms && !termId) throw new Error(`QuickBooks has no terms named "${inv.terms}".`);
-      const classId = inv.class ? await lookup("Class", "FullyQualifiedName", inv.class) : null;
-      if (inv.class && !classId) throw new Error(`QuickBooks has no class named "${inv.class}".`);
-      const deptId = inv.location ? await lookup("Department", "Name", inv.location) : null;
-      if (inv.location && !deptId) throw new Error(`QuickBooks has no location named "${inv.location}".`);
-
+      if (withNumber.length) r.note = "QuickBooks already has an invoice numbered " + doc + " (a different customer or amount), so this will be added as another one with the same number.";
       const payload: any = {
         DocNumber: doc,
         TxnDate: inv.txn_date,
