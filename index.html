@@ -819,6 +819,18 @@
   :root[data-theme="dark"] #m-wk-cust-table tr.group-row td{ background:#1C2A42; color:#B9C7EA; }
   .fin-view .kpi-grid-top{ border-radius:10px 10px 0 0; }
   .fin-view #hcTrendCard{ max-width:420px; }
+  .rl-job{border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:14px;}
+  .rl-job h4{margin:0 0 2px; font-size:14px; font-weight:600;}
+  .rl-sub{font-size:12.5px; color:var(--text-secondary);}
+  .rl-note{margin:10px 0; padding:9px 12px; border-radius:8px; font-size:13px;}
+  .rl-note.warn{background:var(--warning-bg); color:var(--warning-fg);}
+  .rl-note.bad{background:var(--critical-bg); color:var(--critical);}
+  .rl-note.ok{background:var(--good-bg); color:var(--good);}
+  .rl-job table{margin-top:8px;}
+  .rl-job td.rl-src{font-size:12px; color:var(--text-secondary); max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .rl-job td.neg{color:var(--critical); font-weight:600;}
+  .rl-line{display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:5px 0; font-size:13px;}
+  .rl-line select{max-width:300px;}
 </style>
 </head>
 <body>
@@ -1207,6 +1219,7 @@
         <button class="pill" type="button" data-section="paytools">Payroll tools</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
+        <button class="pill admin-only" type="button" data-section="relief" hidden>Material relief</button>
         <button class="pill admin-only" type="button" data-section="backfill" hidden>Backfill</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
         <button class="pill" type="button" data-section="mobile">Mobile summary</button>
@@ -2011,6 +2024,70 @@
           </div>
         </div>
 
+
+        <div class="view" id="view-relief" hidden>
+          <div class="panel-row" style="grid-template-columns:1fr;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">Material relief &mdash; post a job&rsquo;s materials to QuickBooks inventory</div>
+                  <div class="panel-sub">Add the <strong>Material Summary</strong> file for each job. The site turns its lumber into the lengths QuickBooks actually stocks (short pieces are combined into whole boards, odd lengths sized to the nearest stocked length, quantities rounded up to whole pieces) and posts <strong>two inventory adjustments in All Truss</strong>: lumber to <strong>51005 Dimensional Lumber</strong> and plates to <strong>51010 Metal Connector Plates</strong> (Ag jobs relieve Eagle plates, all others Mitek). You review everything before it posts, and a posted adjustment can be undone below.</div>
+                </div>
+              </div>
+              <div id="rl-qbo-status" style="font-size:13px; color:var(--text-secondary);"></div>
+              <div class="login-msg err" id="rl-err" style="display:none; margin-top:10px;"></div>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">1. Stocked lengths &mdash; from your monthly Inventory workbook</div>
+                  <div class="panel-sub">A length counts as stocked when it has a positive beginning or ending balance on the workbook&rsquo;s <strong>Inventory</strong> tab. Load the newest workbook each month so the site knows what is stocked. Anything not stocked is converted by the cutting and sizing rules.</div>
+                </div>
+              </div>
+              <div id="rl-stocked-info" style="font-size:13px; margin-bottom:10px;"></div>
+              <div class="upl-row">
+                <div class="crud-field"><label for="rl-inv-file">Inventory workbook (.xlsx)</label><input type="file" id="rl-inv-file" accept=".xlsx,.xlsm"></div>
+                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-primary" id="rl-inv-read" style="width:auto;">Read workbook</button></div>
+              </div>
+              <div id="rl-inv-preview" hidden style="margin-top:12px; font-size:13px;"></div>
+              <details id="rl-stocked-list" style="margin-top:12px;" hidden><summary style="cursor:pointer; font-size:13px; color:var(--text-secondary);">Show the stocked lengths</summary><div id="rl-stocked-body" style="margin-top:8px; font-size:13px; line-height:1.7;"></div></details>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">2. Jobs to relieve</div>
+                  <div class="panel-sub">Choose one or more Material Summary files (.csv), one per job. Nothing goes to QuickBooks until you review and confirm.</div>
+                </div>
+              </div>
+              <div class="upl-row">
+                <div class="crud-field"><label for="rl-files">Material Summary files (.csv)</label><input type="file" id="rl-files" accept=".csv" multiple></div>
+                <div class="crud-field"><label for="rl-date">Adjustment date</label><input type="date" id="rl-date"></div>
+                <div class="crud-field" style="align-self:flex-end;"><button type="button" class="btn-sm" id="rl-refresh">Refresh QuickBooks quantities</button></div>
+              </div>
+              <div class="row-actions" id="rl-bulk" style="margin-top:12px;" hidden>
+                <button type="button" class="btn-primary" id="rl-review-all" style="width:auto;">Review all ready jobs</button>
+                <button type="button" class="btn-primary" id="rl-post-all" style="width:auto;" hidden>Post reviewed jobs</button>
+                <span id="rl-bulk-status" style="margin-left:10px; color:var(--text-secondary); font-size:13px;"></span>
+              </div>
+              <div id="rl-jobs" style="margin-top:14px;"></div>
+            </section>
+          </div>
+
+          <div class="panel-row" style="grid-template-columns:1fr; margin-top:16px;">
+            <section class="panel">
+              <div class="panel-head"><div><div class="panel-title">3. Posted adjustments</div><div class="panel-sub">Everything this site has posted to QuickBooks. Undo deletes the adjustment in QuickBooks and puts the quantities back; the file can then be posted again.</div></div></div>
+              <div class="table-scroll" style="max-height:420px; overflow:auto;">
+                <table class="data-table" id="rl-hist"><thead><tr><th>Posted</th><th>Reference</th><th>Type</th><th>Job</th><th>Adjustment date</th><th class="num-col">Items</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+              </div>
+            </section>
+          </div>
+        </div>
 
         <div class="view" id="view-backfill" hidden>
           <div class="panel-row" style="grid-template-columns:1fr;">
@@ -4061,8 +4138,489 @@ window.addEventListener("unhandledrejection", function(e){
     }
   }
 
+  // ---------- Material relief engine ----------
+/* Material relief engine: Material Summary CSV -> QuickBooks inventory adjustments (lumber + plates). */
+var RELIEF = (function(){
+  // a short piece is cut from a stocked board: [stocked length (ft), pieces per board]
+  var DIV = { 7:[[14,2]], 6:[[12,2]], 5:[[10,2]], 4:[[8,2]], 3:[[12,4]], 2:[[8,4]], 1:[[8,8]] };
+  function sp(s){ return String(s == null ? "" : s).replace(/ /g, " ").replace(/\s+/g, " ").trim(); }
+  function num(s){ s = String(s == null ? "" : s).replace(/[$,]/g, "").trim(); if(s === "") return null; var n = Number(s); return isFinite(n) ? n : null; }
+  function lenFt(s){ var m = /^(\d+)-(\d+)-(\d+)$/.exec(sp(s)); if(!m || +m[2] || +m[3]) return null; return +m[1]; }
+  function lenStr(ft){ return ft + "-00-00"; }
+  // "2x4 SP No. 3" / "2x4 SP No.3" -> same key; MSR 2400F boards count as DSS
+  function baseName(s){ return sp(s).replace(/No\.\s*(\d)/i, "No.$1").replace(/\s*2400F\s*2\.0E/i, " DSS").replace(/\s+/g, " ").trim(); }
+  function bkey(s){ return baseName(s).toUpperCase(); }
+  function nospace(s){ return sp(s).replace(/\s+/g, "").toUpperCase(); }
+
+  function parseCSV(text){
+    var rows = [], row = [], f = "", q = false, i = 0, c;
+    text = String(text).replace(/^﻿/, "");
+    for(; i < text.length; i++){
+      c = text[i];
+      if(q){
+        if(c === '"'){ if(text[i+1] === '"'){ f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if(c === '"') q = true;
+      else if(c === ","){ row.push(f); f = ""; }
+      else if(c === "\n"){ row.push(f); rows.push(row); row = []; f = ""; }
+      else if(c === "\r"){ /* skip */ }
+      else f += c;
+    }
+    if(f !== "" || row.length){ row.push(f); rows.push(row); }
+    return rows;
+  }
+  function labelValue(rows, label, maxRow){
+    var lk = sp(label).toUpperCase();
+    for(var r = 0; r < Math.min(rows.length, maxRow || 8); r++)
+      for(var i = 0; i < rows[r].length; i++)
+        if(sp(rows[r][i]).toUpperCase() === lk && i + 1 < rows[r].length) return sp(rows[r][i+1]);
+    return "";
+  }
+  // Material Summary export (one job per file)
+  function parseMaterialSummary(text){
+    var rows = parseCSV(text);
+    var out = { job_number: labelValue(rows, "TRANSACTION #"), job_name: labelValue(rows, "JOB NAME"), category: "", lumber: [], plates: [], printed: "", errors: [] };
+    var row5 = rows[4] || []; out.category = sp(row5[6]);
+    var section = null;
+    for(var i = 0; i < rows.length; i++){
+      var r = rows[i], c0 = sp(r[0]).toUpperCase();
+      if(c0 === "LUMBER SUMMARY"){ section = "L"; i += 1; continue; }
+      if(c0 === "PLATE SUMMARY"){ section = "P"; i += 1; continue; }
+      if(c0 === "ANCILLARY ITEMS"){ section = "A"; i += 1; continue; }
+      if(c0.indexOf("TOTAL LINEAL FEET") === 0){ section = null; continue; }
+      if(section === "L"){
+        var qty = num(r[1]), len = sp(r[2]), name = sp(r[3]);
+        if(name && name.toUpperCase() !== "FALSE" && qty !== null && len) out.lumber.push({ name: name, len: len, qty: qty });
+      } else if(section === "P"){
+        var pq = num(r[0]), size = sp(r[1]);
+        if(size && pq !== null) out.plates.push({ size: size, qty: pq });
+      }
+    }
+    if(!out.job_number) out.errors.push("No TRANSACTION # found - is this a Material Summary export?");
+    if(!out.lumber.length && !out.plates.length) out.errors.push("No lumber or plate lines found.");
+    return out;
+  }
+
+  // Inventory workbook rows ({name, len, beg, end}) -> the stocked lumber items.
+  // An item is stocked when its beginning or ending balance is positive.
+  function stockedRows(rows){
+    var out = [];
+    rows.forEach(function(r){
+      var a = sp(r.name), b = sp(r.len), ft = lenFt(b);
+      if(!a || ft === null) return;
+      var base = a.toUpperCase().slice(-b.length) === b.toUpperCase() ? sp(a.slice(0, a.length - b.length)) : a;
+      var beg = Number(r.beg) || 0, end = Number(r.end) || 0;
+      if(beg > 0 || end > 0) out.push({ base: base, length_ft: ft, beginning: beg, ending: end });
+    });
+    return out;
+  }
+  // [{base, length_ft}] -> lookup used by convert()
+  function stockedMap(rows){
+    var st = {};
+    rows.forEach(function(r){ var k = bkey(r.base); (st[k] = st[k] || {})[Number(r.length_ft)] = true; });
+    return st;
+  }
+  function stockedFromRows(rows){ return stockedMap(stockedRows(rows)); }
+  function stockedList(st, base){ var o = st[bkey(base)]; return o ? Object.keys(o).map(Number).sort(function(a, b){ return a - b; }) : []; }
+
+  // QuickBooks inventory items -> lookup tables
+  function buildIndex(items){
+    var idx = { lumber: {}, mitek: {}, eagle: {}, byId: {} };
+    items.forEach(function(it){
+      var n = sp(it.Name || it.name); if(!n) return;
+      idx.byId[it.Id || it.id] = it;
+      var m = /^(.*?)\s*-\s*(\d+)-(\d+)-(\d+)(?:\s+(.*))?$/.exec(n);
+      if(m){ var ft = lenFt(m[2] + "-" + m[3] + "-" + m[4]); if(ft !== null) idx.lumber[bkey(m[1] + (m[5] ? " " + m[5] : "")) + "|" + ft] = it; return; }
+      if(/^MT/i.test(n)) idx.mitek[nospace(n)] = it;
+      else if(/^\d/.test(n)) idx.eagle[nospace(n)] = it;
+    });
+    return idx;
+  }
+  function itemName(it){ return sp(it.Name || it.name); }
+
+  // where does a piece of this length go?
+  function route(base, ft, st){
+    var S = stockedList(st, base), i;
+    if(S.indexOf(ft) >= 0) return { to: ft, div: 1, how: "direct" };
+    if(!S.length) return { error: "Nothing of this size and grade is stocked in the Inventory workbook." };
+    if(ft < 8){
+      var c = DIV[ft] || [];
+      for(i = 0; i < c.length; i++) if(S.indexOf(c[i][0]) >= 0) return { to: c[i][0], div: c[i][1], how: "divisor" };
+      if(ft === 7){ for(i = 0; i < S.length; i++) if(S[i] > ft) return { to: S[i], div: 1, how: "up" }; }
+      return { error: ft + "' pieces: " + (c.length ? (c[0][0] + "' isn't stocked for this grade") : "no cutting rule") + "." };
+    }
+    if(ft % 2 === 1){ for(i = 0; i < S.length; i++) if(S[i] > ft) return { to: S[i], div: 1, how: "up" }; }
+    else { for(i = S.length - 1; i >= 0; i--) if(S[i] < ft) return { to: S[i], div: 1, how: "down" }; }
+    return { error: "No stocked length to size " + ft + "' into." };
+  }
+  var HOW = { direct: "", divisor: "cut from stocked board", up: "sized up 1:1", down: "sized down 1:1" };
+
+  // Eagle plate name for a Mitek-style name: "MT18HS 6x14" -> "6x14 HS" (else "6x14"); "MT20 3x4" -> "3x4"
+  function eagleCandidates(size){
+    var m = /^(MT18HS|MT20)\s*(.+)$/i.exec(sp(size)); if(!m) return [nospace(size)];
+    var sz = m[2].replace(/\s+/g, "");
+    return /^MT18HS$/i.test(m[1]) ? [nospace(sz + " HS"), nospace(sz)] : [nospace(sz)];
+  }
+
+  // parsed: one Material Summary. ctx: {stocked, index, overrides:{lineKey:{item_id|skip}}}
+  // Returns {lumber:{lines,items}, plates:{lines,items}, problems:[...]}
+  function convert(parsed, ctx){
+    var ag = /^agri/i.test(parsed.category || "");
+    var ov = ctx.overrides || {};
+    var res = { ag: ag, lumber: { lines: [], items: [] }, plates: { lines: [], items: [] }, problems: 0 };
+    function addItem(bucket, it, add, src){
+      var f = bucket.items.filter(function(x){ return x.item_id === (it.Id || it.id); })[0];
+      if(!f){ f = { item_id: it.Id || it.id, item_name: itemName(it), qoh: it.QtyOnHand != null ? Number(it.QtyOnHand) : null, sum: 0, sources: [] }; bucket.items.push(f); }
+      f.sum += add; f.sources.push(src);
+    }
+    parsed.lumber.forEach(function(l){
+      var key = l.name + "|" + l.len, line = { key: key, name: l.name, len: l.len, qty: l.qty, status: "ok" };
+      var o = ov[key];
+      if(o && o.skip){ line.status = "skipped"; res.lumber.lines.push(line); return; }
+      var base = baseName(l.name), ft = lenFt(l.len), r;
+      if(o && o.item_id){
+        var it0 = ctx.index.byId[o.item_id];
+        if(it0){ line.status = "manual"; line.to = itemName(it0); line.div = 1; addItem(res.lumber, it0, l.qty, l.qty + " x " + l.len + " " + l.name); res.lumber.lines.push(line); return; }
+      }
+      if(ft === null){ line.status = "problem"; line.msg = "Length " + l.len + " isn't a whole number of feet."; res.problems++; res.lumber.lines.push(line); return; }
+      r = route(base, ft, ctx.stocked);
+      if(r.error){ line.status = "problem"; line.msg = r.error; res.problems++; res.lumber.lines.push(line); return; }
+      var it = ctx.index.lumber[bkey(base) + "|" + r.to];
+      if(!it){ line.status = "problem"; line.msg = "No QuickBooks item named " + baseName(base) + " - " + lenStr(r.to) + "."; res.problems++; res.lumber.lines.push(line); return; }
+      line.to = itemName(it); line.div = r.div; line.how = r.how;
+      if(r.how === "up" || r.how === "down") line.status = "sized";
+      addItem(res.lumber, it, l.qty / r.div, l.qty + " x " + l.len + (r.div > 1 ? " / " + r.div : (r.how === "direct" ? "" : " 1:1")));
+      res.lumber.lines.push(line);
+    });
+    parsed.plates.forEach(function(p){
+      var key = "plate|" + p.size, line = { key: key, name: p.size, len: "", qty: p.qty, status: "ok" };
+      var o = ov[key];
+      if(o && o.skip){ line.status = "skipped"; res.plates.lines.push(line); return; }
+      var it = null;
+      if(o && o.item_id) it = ctx.index.byId[o.item_id];
+      else if(ag){ var cs = eagleCandidates(p.size); for(var i = 0; i < cs.length && !it; i++) it = ctx.index.eagle[cs[i]]; }
+      else it = ctx.index.mitek[nospace(p.size)];
+      if(!it){ line.status = "problem"; line.msg = "No QuickBooks " + (ag ? "Eagle" : "Mitek") + " plate item for " + p.size + "."; res.problems++; res.plates.lines.push(line); return; }
+      line.to = itemName(it); line.div = 1; if(o && o.item_id) line.status = "manual";
+      addItem(res.plates, it, p.qty, p.qty + " x " + p.size);
+      res.plates.lines.push(line);
+    });
+    [res.lumber, res.plates].forEach(function(b){
+      b.items.forEach(function(x){ x.qty_diff = -Math.ceil(x.sum - 1e-9); x.after = x.qoh == null ? null : x.qoh + x.qty_diff; });
+      b.items = b.items.filter(function(x){ return x.qty_diff !== 0; }).sort(function(a, b2){ return a.item_name < b2.item_name ? -1 : 1; });
+    });
+    return res;
+  }
+  return { parseCSV: parseCSV, parseMaterialSummary: parseMaterialSummary, stockedFromRows: stockedFromRows, stockedRows: stockedRows, stockedMap: stockedMap, stockedList: stockedList,
+           buildIndex: buildIndex, convert: convert, route: route, baseName: baseName, bkey: bkey, lenFt: lenFt, HOW: HOW };
+})();
+
+
+  // ---------- Material relief: Material Summary files -> QuickBooks inventory adjustments ----------
+  var RL_CO = "alltruss", RL_ACCT = { lumber: "51005", plates: "51010" };
+  var rl = { inited: false, stocked: null, stockedInfo: null, stockedRows: [], items: [], index: null, accounts: {}, jobs: [], history: [], busy: false, invRows: null, invLabel: "", seq: 0 };
+  function rlEl(id){ return document.getElementById(id); }
+  function rlInt(n){ return Number(n).toLocaleString("en-US", { maximumFractionDigits: 3 }); }
+  function rlToday(){ return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
+  function rlErr(msg){ var el = rlEl("rl-err"); el.textContent = msg || ""; el.style.display = msg ? "block" : "none"; }
+  async function rlHash(text){
+    try{
+      var h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.prototype.map.call(new Uint8Array(h), function(x){ return ("0" + x.toString(16)).slice(-2); }).join("");
+    }catch(e){ var a = 5381; for(var i = 0; i < text.length; i++) a = ((a * 33) ^ text.charCodeAt(i)) >>> 0; return "h" + a.toString(16) + "-" + text.length; }
+  }
+  function rlInit(){
+    if(!rl.inited){
+      rl.inited = true;
+      rlEl("rl-date").value = rlToday();
+      rlEl("rl-inv-read").addEventListener("click", rlReadInventory);
+      rlEl("rl-files").addEventListener("change", function(){ rlAddFiles(rlEl("rl-files").files); });
+      rlEl("rl-refresh").addEventListener("click", function(){ rlLoadQbo(true); });
+      rlEl("rl-review-all").addEventListener("click", rlReviewAll);
+      rlEl("rl-post-all").addEventListener("click", rlPostReviewed);
+      rlEl("rl-jobs").addEventListener("change", rlJobChange);
+      rlEl("rl-jobs").addEventListener("click", rlJobClick);
+      rlEl("rl-hist").addEventListener("click", rlHistClick);
+    }
+    rlLoadStocked().then(rlLoadHistory).then(function(){ return rlLoadQbo(false); });
+  }
+
+  // --- stocked lengths ---
+  async function rlLoadStocked(){
+    try{
+      var r = await sb.from("relief_stocked").select("base,length_ft,beginning,ending,source,loaded_at").eq("company_key", RL_CO);
+      if(r.error) throw r.error;
+      rl.stockedRows = r.data || [];
+      rl.stocked = rl.stockedRows.length ? RELIEF.stockedMap(rl.stockedRows) : null;
+      rl.stockedInfo = rl.stockedRows.length ? { count: rl.stockedRows.length, source: rl.stockedRows[0].source, loaded_at: rl.stockedRows[0].loaded_at } : null;
+    }catch(e){ rl.stocked = null; rl.stockedInfo = null; rlErr("Couldn't read the stocked list (" + (e.message || e) + "). Run qbo_material_relief.sql in Supabase."); }
+    rlRenderStocked(); rlConvertAll(); rlRenderJobs();
+  }
+  function rlRenderStocked(){
+    var info = rlEl("rl-stocked-info"), box = rlEl("rl-stocked-list"), body = rlEl("rl-stocked-body");
+    if(!rl.stockedInfo){ info.innerHTML = '<span class="badge st-warn">No stocked list yet</span> Load your Inventory workbook below before adding jobs.'; box.hidden = true; return; }
+    info.innerHTML = '<span class="badge st-active">' + rl.stockedInfo.count + ' stocked items</span> from <strong>' + escHtml(rl.stockedInfo.source || "workbook") + '</strong>, loaded ' + escHtml(String(rl.stockedInfo.loaded_at || "").slice(0, 10));
+    var by = {}; rl.stockedRows.forEach(function(r){ (by[r.base] = by[r.base] || []).push(Number(r.length_ft)); });
+    body.innerHTML = Object.keys(by).sort().map(function(k){ return "<div><strong>" + escHtml(k) + "</strong>: " + by[k].sort(function(a, b){ return a - b; }).map(function(x){ return x + "'"; }).join(", ") + "</div>"; }).join("");
+    box.hidden = false;
+  }
+  async function rlReadInventory(){
+    var f = rlEl("rl-inv-file").files[0], pv = rlEl("rl-inv-preview");
+    rlErr("");
+    if(!f){ rlErr("Choose the Inventory workbook first."); return; }
+    try{
+      var wb = XLSX.read(await f.arrayBuffer(), { type: "array" });
+      var ws = wb.Sheets["Inventory"];
+      if(!ws) throw new Error("That workbook has no tab named Inventory.");
+      var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+      var hdr = rows[0] || [], ci = function(n){ return hdr.findIndex(function(h){ return String(h || "").trim().toLowerCase() === n; }); };
+      var cN = ci("material name"), cL = ci("length"), cB = ci("beginning balance"), cE = ci("ending inventory");
+      if(cN < 0 || cL < 0 || cB < 0 || cE < 0) throw new Error("The Inventory tab needs the columns Material Name, Length, Beginning Balance and Ending Inventory.");
+      var lum = [];
+      for(var i = 1; i < rows.length; i++){
+        if(String(rows[i][cN] || "").trim() === "Connector Plates") break;
+        lum.push({ name: rows[i][cN], len: rows[i][cL], beg: rows[i][cB], end: rows[i][cE] });
+      }
+      var st = RELIEF.stockedRows(lum);
+      if(!st.length) throw new Error("No stocked lumber found. Check the Beginning Balance and Ending Inventory columns.");
+      rl.invRows = st; rl.invLabel = f.name;
+      var bases = {}; st.forEach(function(r){ bases[r.base] = 1; });
+      pv.hidden = false;
+      pv.innerHTML = 'Found <strong>' + st.length + '</strong> stocked lengths across <strong>' + Object.keys(bases).length + '</strong> sizes and grades in <strong>' + escHtml(f.name) + '</strong>. <button type="button" class="btn-primary" id="rl-inv-save" style="width:auto; margin-left:8px;">Save as the stocked list</button>';
+      rlEl("rl-inv-save").addEventListener("click", rlSaveInventory);
+    }catch(e){ rlErr(e.message || String(e)); pv.hidden = true; }
+  }
+  async function rlSaveInventory(){
+    var btn = rlEl("rl-inv-save"); btn.disabled = true; btn.textContent = "Saving…";
+    try{
+      await qbiCall("save_stocked", { company_key: RL_CO, rows: rl.invRows, label: rl.invLabel });
+      rlEl("rl-inv-preview").innerHTML = '<span class="badge st-active">Saved</span> ' + rl.invRows.length + ' stocked lengths.';
+      await rlLoadStocked();
+    }catch(e){ rlErr(e.message); btn.disabled = false; btn.textContent = "Save as the stocked list"; }
+  }
+
+  // --- QuickBooks items and posted history ---
+  async function rlLoadQbo(force){
+    var st = rlEl("rl-qbo-status");
+    if(!force && rl.index) { rlQboStatus(); return; }
+    st.textContent = "Reading inventory items from QuickBooks…";
+    try{
+      var a = await qbiCall("inventory_items", { company_key: RL_CO });
+      rl.items = a.items || []; rl.index = RELIEF.buildIndex(rl.items);
+      var c = await qbiCall("adjustment_accounts", { company_key: RL_CO, account_nums: [RL_ACCT.lumber, RL_ACCT.plates] });
+      rl.accounts = c.accounts || {};
+      rlQboStatus();
+    }catch(e){ rl.index = null; st.innerHTML = '<span class="badge st-critical">QuickBooks not reachable</span> ' + escHtml(e.message) + ' (All Truss must be connected in Settings.)'; }
+    rlConvertAll(); rlRenderJobs();
+  }
+  function rlQboStatus(){
+    var miss = [RL_ACCT.lumber, RL_ACCT.plates].filter(function(n){ return !rl.accounts[n]; });
+    var st = rlEl("rl-qbo-status");
+    st.innerHTML = '<span class="badge ' + (miss.length ? "st-warn" : "st-active") + '">All Truss</span> ' + rl.items.length + ' inventory items read from QuickBooks.' +
+      (miss.length ? ' <strong style="color:var(--critical);">QuickBooks has no account numbered ' + miss.join(" or ") + ' &mdash; posting is blocked until it does.</strong>' : ' Accounts ' + RL_ACCT.lumber + ' ' + escHtml(rl.accounts[RL_ACCT.lumber].Name) + ' and ' + RL_ACCT.plates + ' ' + escHtml(rl.accounts[RL_ACCT.plates].Name) + ' found.');
+  }
+  async function rlLoadHistory(){
+    try{
+      var r = await sb.from("relief_log").select("id,doc_number,qbo_id,kind,file_key,job_number,txn_date,status,created_at,lines").eq("company_key", RL_CO).order("created_at", { ascending: false }).limit(400);
+      if(r.error) throw r.error;
+      rl.history = r.data || [];
+    }catch(e){ rl.history = []; rlErr("Couldn't read the posted list (" + (e.message || e) + "). Run qbo_material_relief.sql in Supabase."); }
+    rlRenderHistory(); rlRenderJobs();
+  }
+  function rlRenderHistory(){
+    var tb = rlEl("rl-hist").querySelector("tbody");
+    tb.innerHTML = rl.history.length ? rl.history.map(function(h){
+      var live = h.status === "posted";
+      return "<tr><td>" + escHtml(String(h.created_at || "").slice(0, 10)) + "</td><td>" + escHtml(h.doc_number) + "</td><td>" + escHtml(h.kind) + "</td><td>" + escHtml(h.job_number || "") + "</td><td>" + escHtml(h.txn_date || "") + "</td><td class=\"num-col\">" + ((h.lines || []).length) + "</td><td>" +
+        (live ? '<span class="badge st-active">Posted</span>' : '<span class="badge st-inactive">Undone</span>') + "</td><td>" + (live ? '<button type="button" class="btn-sm" data-undo="' + escHtml(h.doc_number) + '">Undo</button>' : "") + "</td></tr>";
+    }).join("") : '<tr><td colspan="8" style="color:var(--text-secondary);">Nothing posted yet.</td></tr>';
+  }
+  var rlUndoArm = null;
+  async function rlHistClick(ev){
+    var b = ev.target.closest("[data-undo]"); if(!b) return;
+    var doc = b.getAttribute("data-undo");
+    if(rlUndoArm !== doc){ rlUndoArm = doc; b.textContent = "Confirm undo?"; setTimeout(function(){ if(rlUndoArm === doc){ rlUndoArm = null; if(b.isConnected) b.textContent = "Undo"; } }, 6000); return; }
+    rlUndoArm = null; b.disabled = true; b.textContent = "Undoing…";
+    try{ await qbiCall("undo_adjustment", { company_key: RL_CO, doc_number: doc }); rlErr(""); await rlLoadHistory(); await rlLoadQbo(true); }
+    catch(e){ rlErr("Undo failed: " + e.message); b.disabled = false; b.textContent = "Undo"; }
+  }
+
+  // --- jobs ---
+  async function rlAddFiles(files){
+    rlErr("");
+    var list = Array.prototype.slice.call(files || []);
+    for(var i = 0; i < list.length; i++){
+      var f = list[i], text = await f.text(), key = await rlHash(text);
+      if(rl.jobs.some(function(j){ return j.key === key; })) continue;
+      var parsed = RELIEF.parseMaterialSummary(text);
+      rl.jobs.push({ id: ++rl.seq, file: f.name, key: key, parsed: parsed, overrides: {}, res: null, stage: null, msg: null });
+    }
+    rlEl("rl-files").value = "";
+    rlConvertAll(); rlRenderJobs();
+  }
+  function rlConvertAll(){
+    rl.jobs.forEach(function(j){
+      j.res = (rl.stocked && rl.index && !j.parsed.errors.length) ? RELIEF.convert(j.parsed, { stocked: rl.stocked, index: rl.index, overrides: j.overrides }) : null;
+      j.stage = null;
+    });
+  }
+  function rlPosted(j, kind){ return rl.history.filter(function(h){ return h.file_key === j.key && h.kind === kind && h.status === "posted"; })[0] || null; }
+  function rlDocFor(j, kind){
+    var suf = kind === "lumber" ? "L" : "P", base = String(j.parsed.job_number || "JOB").replace(/\s+/g, ""), mine = rlPosted(j, kind);
+    if(mine) return mine.doc_number;
+    var used = {}; rl.history.forEach(function(h){ if(h.status === "posted") used[h.doc_number] = 1; });
+    rl.jobs.forEach(function(o){ if(o !== j && o.docs && o.docs[kind]) used[o.docs[kind]] = 1; });
+    var n = 1, doc;
+    do{ var tail = "-" + suf + (n > 1 ? n : ""); doc = base.slice(0, 21 - tail.length) + tail; n++; }while(used[doc] && n < 50);
+    return doc;
+  }
+  function rlCandidates(j, line){
+    if(!rl.index) return [];
+    var out = [];
+    if(line.key.indexOf("plate|") === 0){
+      var pool = /^agri/i.test(j.parsed.category || "") ? rl.index.eagle : rl.index.mitek;
+      Object.keys(pool).forEach(function(k){ out.push(pool[k]); });
+    } else {
+      var base = RELIEF.bkey(line.name) + "|";
+      Object.keys(rl.index.lumber).forEach(function(k){ if(k.indexOf(base) === 0) out.push(rl.index.lumber[k]); });
+      if(!out.length){ var sz = RELIEF.bkey(line.name).split(" ")[0] + " "; Object.keys(rl.index.lumber).forEach(function(k){ if(k.indexOf(sz) === 0) out.push(rl.index.lumber[k]); }); }
+    }
+    return out.sort(function(a, b){ return a.Name < b.Name ? -1 : a.Name > b.Name ? 1 : 0; });
+  }
+  function rlLineFix(j, line){
+    var cur = j.overrides[line.key], opts = rlCandidates(j, line);
+    var h = '<select data-fix="' + j.id + '" data-key="' + escHtml(line.key) + '"><option value="">' + (line.status === "problem" ? "Choose where this goes…" : "Use the rule (" + escHtml(line.to || "") + ")") + '</option>';
+    opts.forEach(function(it){ h += '<option value="' + escHtml(it.Id) + '"' + (cur && cur.item_id === it.Id ? " selected" : "") + ">" + escHtml(it.Name) + "</option>"; });
+    h += '<option value="skip"' + (cur && cur.skip ? " selected" : "") + ">Skip this line (don't relieve)</option></select>";
+    return h;
+  }
+  function rlItemTable(title, bucket){
+    if(!bucket.items.length) return "";
+    var h = '<table class="data-table"><thead><tr><th>' + title + '</th><th class="num-col">Change</th><th class="num-col">On hand now</th><th class="num-col">After</th><th>From</th></tr></thead><tbody>';
+    bucket.items.forEach(function(x){
+      var frac = Math.abs(x.sum - Math.round(x.sum)) > 1e-9;
+      h += "<tr><td>" + escHtml(x.item_name) + "</td><td class=\"num-col\">" + rlInt(x.qty_diff) + (frac ? ' <span class="rl-sub" title="' + rlInt(x.sum) + ' rounded up to a whole piece">(' + rlInt(x.sum) + ")</span>" : "") + "</td><td class=\"num-col\">" + (x.qoh == null ? "" : rlInt(x.qoh)) + "</td><td class=\"num-col" + (x.after != null && x.after < 0 ? " neg" : "") + "\">" + (x.after == null ? "" : rlInt(x.after)) + "</td><td class=\"rl-src\" title=\"" + escHtml(x.sources.join(" + ")) + "\">" + escHtml(x.sources.join(" + ")) + "</td></tr>";
+    });
+    return h + "</tbody></table>";
+  }
+  function rlJobCard(j){
+    var p = j.parsed, h = '<div class="rl-job" data-job="' + j.id + '">';
+    h += '<div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;"><div><h4>' + escHtml(p.job_number || "(no job number)") + " &mdash; " + escHtml(p.job_name || "") +
+      (j.res && j.res.ag ? ' <span class="badge st-warn">Ag &middot; Eagle plates</span>' : "") + '</h4><div class="rl-sub">' + escHtml(j.file) + (p.category ? " &middot; " + escHtml(p.category) : "") + '</div></div><button type="button" class="btn-sm" data-remove="' + j.id + '">Remove</button></div>';
+    if(p.errors.length){ h += '<div class="rl-note bad">' + escHtml(p.errors.join(" ")) + "</div>"; return h + "</div>"; }
+    if(!rl.stocked){ h += '<div class="rl-note warn">Load the Inventory workbook above first.</div>'; return h + "</div>"; }
+    if(!rl.index){ h += '<div class="rl-note warn">Waiting for QuickBooks&rsquo; inventory items.</div>'; return h + "</div>"; }
+    var res = j.res; j.docs = { lumber: rlDocFor(j, "lumber"), plates: rlDocFor(j, "plates") };
+    var todo = rlTodo(j);
+    var lines = res.lumber.lines.concat(res.plates.lines).filter(function(l){ return !rlPosted(j, l.key.indexOf("plate|") === 0 ? "plates" : "lumber"); });
+    var probs = lines.filter(function(l){ return l.status === "problem"; }), sized = lines.filter(function(l){ return l.status === "sized"; });
+    if(probs.length){
+      h += '<div class="rl-note bad"><strong>' + probs.length + " line" + (probs.length > 1 ? "s" : "") + " need a decision before this job can post.</strong>" +
+        probs.map(function(l){ return '<div class="rl-line"><span>' + rlInt(l.qty) + " &times; " + escHtml(l.len ? l.len + " " : "") + escHtml(l.name) + " &mdash; " + escHtml(l.msg) + "</span>" + rlLineFix(j, l) + "</div>"; }).join("") + "</div>";
+    }
+    if(sized.length){
+      h += '<details class="rl-note warn"><summary style="cursor:pointer;"><strong>' + sized.length + " line" + (sized.length > 1 ? "s were" : " was") + " sized to a stocked length</strong> (your sizing rule) &mdash; click to review or change</summary>" +
+        sized.map(function(l){ return '<div class="rl-line"><span>' + rlInt(l.qty) + " &times; " + escHtml(l.len) + " " + escHtml(l.name) + " &rarr; " + escHtml(l.to) + " (" + escHtml(RELIEF.HOW[l.how]) + ")</span>" + rlLineFix(j, l) + "</div>"; }).join("") + "</details>";
+    }
+    h += (rlPosted(j, "lumber") ? "" : rlItemTable("Lumber &rarr; " + RL_ACCT.lumber + " Dimensional Lumber", res.lumber)) + (rlPosted(j, "plates") ? "" : rlItemTable("Plates &rarr; " + RL_ACCT.plates + " Metal Connector Plates", res.plates));
+    ["lumber", "plates"].forEach(function(k){
+      var po = rlPosted(j, k);
+      if(po) h += '<div class="rl-note ok">' + (k === "lumber" ? "Lumber" : "Plates") + " relief already posted as <strong>" + escHtml(po.doc_number) + "</strong> (QuickBooks #" + escHtml(po.qbo_id || "") + ").</div>";
+    });
+    if(j.msg && !(j.msg.cls === "ok" && !todo.length)) h += '<div class="rl-note ' + j.msg.cls + '">' + j.msg.html + "</div>";
+    if(j.stage && j.stage.reviewed){
+      j.stage.results.forEach(function(r){
+        if(!r.ok) h += '<div class="rl-note bad">' + escHtml(r.doc_number) + ": " + escHtml(r.error) + "</div>";
+        else if(r.warnings && r.warnings.length) h += '<div class="rl-note warn">' + escHtml(r.doc_number) + ": " + escHtml(r.warnings.join(" ")) + " Posting will still go through.</div>";
+      });
+    }
+    h += '<div class="row-actions" style="margin-top:10px;">';
+    if(!todo.length) h += '<span class="rl-sub">Nothing left to post for this job.</span>';
+    else if(probs.length) h += '<button type="button" class="btn-primary" style="width:auto;" disabled>Resolve the lines above first</button>';
+    else if(j.stage && j.stage.reviewed && j.stage.results.every(function(r){ return r.ok; })) h += '<button type="button" class="btn-primary" style="width:auto;" data-post="' + j.id + '">Confirm &mdash; post ' + j.stage.results.map(function(r){ return escHtml(r.doc_number); }).join(" and ") + ' to QuickBooks</button>';
+    else h += '<button type="button" class="btn-primary" style="width:auto;" data-review="' + j.id + '">Review ' + todo.map(function(k){ return escHtml(j.docs[k]); }).join(" and ") + "</button>";
+    return h + "</div></div>";
+  }
+  function rlTodo(j){ if(!j.res) return []; return ["lumber", "plates"].filter(function(k){ return !rlPosted(j, k) && j.res[k].items.length; }); }
+  function rlRenderJobs(){
+    var box = rlEl("rl-jobs");
+    box.innerHTML = rl.jobs.length ? rl.jobs.map(rlJobCard).join("") : '<div class="rl-sub">No jobs added yet.</div>';
+    var ready = rl.jobs.filter(function(j){ return j.res && !j.res.problems && rlTodo(j).length && !(j.stage && j.stage.reviewed); });
+    var reviewed = rl.jobs.filter(function(j){ return j.stage && j.stage.reviewed && j.stage.results.every(function(r){ return r.ok; }); });
+    rlEl("rl-bulk").hidden = rl.jobs.length < 2;
+    rlEl("rl-review-all").disabled = !ready.length || rl.busy;
+    rlEl("rl-review-all").textContent = "Review all ready jobs (" + ready.length + ")";
+    rlEl("rl-post-all").hidden = !reviewed.length;
+    rlEl("rl-post-all").textContent = "Post " + reviewed.length + " reviewed job" + (reviewed.length === 1 ? "" : "s");
+  }
+  function rlJobChange(ev){
+    var s = ev.target.closest("select[data-fix]"); if(!s) return;
+    var j = rl.jobs.filter(function(x){ return x.id === +s.getAttribute("data-job") || x.id === +s.getAttribute("data-fix"); })[0]; if(!j) return;
+    var key = s.getAttribute("data-key");
+    if(s.value === "") delete j.overrides[key]; else if(s.value === "skip") j.overrides[key] = { skip: true }; else j.overrides[key] = { item_id: s.value };
+    rlConvertAll(); rlRenderJobs();
+  }
+  function rlJobClick(ev){
+    var b;
+    if((b = ev.target.closest("[data-remove]"))){ var id = +b.getAttribute("data-remove"); rl.jobs = rl.jobs.filter(function(j){ return j.id !== id; }); rlRenderJobs(); return; }
+    if((b = ev.target.closest("[data-review]"))){ rlReview(rl.jobs.filter(function(j){ return j.id === +b.getAttribute("data-review"); })[0]); return; }
+    if((b = ev.target.closest("[data-post]"))){ rlPost([rl.jobs.filter(function(j){ return j.id === +b.getAttribute("data-post"); })[0]]); return; }
+  }
+  function rlBuild(j){
+    var date = rlEl("rl-date").value, adjs = [];
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Choose the adjustment date first.");
+    rlTodo(j).forEach(function(k){
+      adjs.push({ doc_number: j.docs[k], txn_date: date, account_num: RL_ACCT[k], file_key: j.key, job_number: j.parsed.job_number, kind: k,
+        memo: "Material relief " + j.parsed.job_number + (j.parsed.job_name ? " - " + j.parsed.job_name : ""),
+        lines: j.res[k].items.map(function(x){ return { item_id: x.item_id, item_name: x.item_name, qty_diff: x.qty_diff }; }) });
+    });
+    return adjs;
+  }
+  async function rlReview(j){
+    if(!j || rl.busy) return;
+    rl.busy = true; j.msg = null; rlErr("");
+    try{
+      var adjs = rlBuild(j);
+      var r = await qbiCall("validate_adjustments", { company_key: RL_CO, adjustments: adjs });
+      j.stage = { reviewed: true, adjs: adjs, results: r.results };
+    }catch(e){ j.stage = null; j.msg = { cls: "bad", html: escHtml(e.message) }; }
+    rl.busy = false; rlRenderJobs();
+  }
+  async function rlReviewAll(){
+    var ready = rl.jobs.filter(function(j){ return j.res && !j.res.problems && rlTodo(j).length && !(j.stage && j.stage.reviewed); });
+    for(var i = 0; i < ready.length; i++){ rlEl("rl-bulk-status").textContent = "Reviewing " + (i + 1) + " of " + ready.length + "…"; await rlReview(ready[i]); }
+    rlEl("rl-bulk-status").textContent = "";
+  }
+  async function rlPostReviewed(){
+    var list = rl.jobs.filter(function(j){ return j.stage && j.stage.reviewed && j.stage.results.every(function(r){ return r.ok; }); });
+    await rlPost(list);
+  }
+  async function rlPost(list){
+    if(rl.busy || !list.length) return;
+    rl.busy = true; rlErr("");
+    var okJobs = 0;
+    for(var i = 0; i < list.length; i++){
+      var j = list[i]; rlEl("rl-bulk-status").textContent = "Posting " + (i + 1) + " of " + list.length + "…";
+      try{
+        var r = await qbiCall("send_adjustments", { company_key: RL_CO, adjustments: j.stage.adjs });
+        var good = r.results.filter(function(x){ return x.ok; }), bad = r.results.filter(function(x){ return !x.ok; });
+        j.stage = null;
+        j.msg = bad.length ? { cls: "bad", html: "<strong>" + (good.length ? "Partly posted. " : "Not posted. ") + "</strong>" + bad.map(function(x){ return escHtml(x.doc_number) + ": " + escHtml(x.error); }).join("<br>") }
+                           : { cls: "ok", html: "Posted " + good.map(function(x){ return "<strong>" + escHtml(x.doc_number) + "</strong> (QuickBooks #" + escHtml(x.qbo_id || "") + ")"; }).join(" and ") + "." };
+        if(!bad.length) okJobs++;
+      }catch(e){ j.stage = null; j.msg = { cls: "bad", html: "Not posted: " + escHtml(e.message) }; }
+    }
+    rlEl("rl-bulk-status").textContent = "";
+    await rlLoadHistory();
+    var keep = {}; rl.jobs.forEach(function(j){ keep[j.id] = j.msg; });
+    rl.busy = false;
+    await rlLoadQbo(true);          // fresh quantities on hand
+    rl.jobs.forEach(function(j){ j.msg = keep[j.id] || j.msg; });
+    rlRenderJobs();
+  }
+
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "relief", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
@@ -4084,6 +4642,7 @@ window.addEventListener("unhandledrejection", function(e){
     else if(sec === "qbinv") qbiInit();
     else if(sec === "settings") stInit();
     else if(sec === "backfill") bfInit();
+    else if(sec === "relief") rlInit();
     else if(sec === "mobile") loadDashboard().then(renderMobileSummary);
   }
   sectionPills.forEach(function(btn){
