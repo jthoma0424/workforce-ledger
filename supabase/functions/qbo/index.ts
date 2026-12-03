@@ -140,6 +140,24 @@ async function listAll(key: string, entity: string, fields: string, where = "") 
   return out;
 }
 
+// QuickBooks won't filter accounts by number (AcctNum isn't queryable), so read the chart of accounts and match in code.
+const acctCache = new Map<string, Promise<any[]>>();
+function chartOfAccounts(key: string) {
+  if (!acctCache.has(key)) {
+    const p = listAll(key, "Account", "Id, Name, FullyQualifiedName, AcctNum, Active");
+    p.catch(() => acctCache.delete(key));
+    acctCache.set(key, p);
+    setTimeout(() => acctCache.delete(key), 60_000);
+  }
+  return acctCache.get(key)!;
+}
+async function accountByNumber(key: string, num: string) {
+  const want = String(num).trim();
+  const rows = await chartOfAccounts(key);
+  return rows.find((a: any) => String(a.AcctNum ?? "").trim() === want && a.Active !== false)
+    ?? rows.find((a: any) => String(a.AcctNum ?? "").trim() === want) ?? null;
+}
+
 // ---------- connecting companies ----------
 const norm = (s: unknown) => String(s ?? "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ")
   .replace(/\b(llc|inc|co|corp|company|ltd)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -509,8 +527,8 @@ async function sendBills(key: string, bills: Bill[], dryRun: boolean, userId: st
   async function account(label: string) {
     const m = String(label).trim().match(/^(\d{3,8})\s+(.*)$/);
     if (m) {
-      const byNum = await lookup("Account", "AcctNum", m[1]);
-      if (byNum) return byNum;
+      const byNum = await accountByNumber(key, m[1]);
+      if (byNum) return String(byNum.Id);
       const byName = await lookup("Account", "FullyQualifiedName", m[2]);
       if (byName) return byName;
       return null;
@@ -592,14 +610,14 @@ type AdjLine = { item_id: string; item_name?: string; qty_diff: number };
 type Adj = { doc_number: string; txn_date: string; account_num: string; memo?: string; file_key: string; job_number?: string; kind: string; lines: AdjLine[] };
 
 async function inventoryItems(key: string) {
-  const rows = await listAll(key, "Item", "Id, Name, QtyOnHand, Type, Active", "where Type = 'Inventory'");
+  // no filter in the query itself (not every Item field can be filtered); keep the inventory items in code
+  const rows = (await listAll(key, "Item", "Id, Name, QtyOnHand, Type, Active")).filter((r: any) => r.Type === "Inventory");
   return { items: rows.map((r: any) => ({ Id: String(r.Id), Name: String(r.Name), QtyOnHand: Number(r.QtyOnHand ?? 0) })) };
 }
 async function adjustmentAccounts(key: string, nums: string[]) {
   const out: Record<string, any> = {};
   for (const n of nums) {
-    const r = await query(key, `select Id, Name, FullyQualifiedName, AcctNum, Active from Account where AcctNum = '${esc(String(n))}'`);
-    const a = r.Account?.[0];
+    const a = await accountByNumber(key, String(n));
     out[n] = a ? { Id: String(a.Id), Name: a.Name, FullyQualifiedName: a.FullyQualifiedName, Active: a.Active !== false } : null;
   }
   return { accounts: out };
@@ -609,19 +627,14 @@ async function sendAdjustments(key: string, adjs: Adj[], dryRun: boolean, userId
   if (adjs.length > 6) throw new HttpError(400, "Post 6 adjustments or fewer at a time.");
   const conn = await getConnection(key);
   // live items for every id in the batch (also gives quantity on hand for the warnings)
-  const ids = [...new Set(adjs.flatMap((a) => (a.lines ?? []).map((l) => String(l.item_id))))];
   const live = new Map<string, any>();
-  for (let i = 0; i < ids.length; i += 40) {
-    const chunk = ids.slice(i, i + 40);
-    const r = await query(key, `select Id, Name, QtyOnHand, Type, Active from Item where Id in (${chunk.map((x) => `'${esc(x)}'`).join(",")}) maxresults 100`);
-    for (const it of r.Item ?? []) live.set(String(it.Id), it);
-  }
-  const acctCache = new Map<string, string | null>();
+  for (const it of await listAll(key, "Item", "Id, Name, QtyOnHand, Type, Active")) live.set(String(it.Id), it);
+  const acctIds = new Map<string, string | null>();
   async function account(num: string) {
-    if (acctCache.has(num)) return acctCache.get(num)!;
-    const r = await query(key, `select Id from Account where AcctNum = '${esc(num)}'`);
-    const id = r.Account?.[0]?.Id ?? null;
-    acctCache.set(num, id);
+    if (acctIds.has(num)) return acctIds.get(num)!;
+    const a = await accountByNumber(key, num);
+    const id = a ? String(a.Id) : null;
+    acctIds.set(num, id);
     return id as string | null;
   }
   const results: any[] = [];
