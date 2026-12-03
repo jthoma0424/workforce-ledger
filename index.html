@@ -1068,7 +1068,7 @@
               <div class="panel-head">
                 <div>
                   <div class="panel-title">Material relief &mdash; post a job&rsquo;s materials to QuickBooks inventory</div>
-                  <div class="panel-sub">Add the <strong>Material Summary</strong> file for each job. The site turns its lumber into the lengths QuickBooks actually stocks (short pieces are combined into whole boards, odd lengths sized to the nearest stocked length, quantities rounded up to whole pieces) and posts <strong>two inventory adjustments in All Truss</strong>: lumber to <strong>51005 Dimensional Lumber</strong> and plates to <strong>51010 Metal Connector Plates</strong> (Ag jobs relieve Eagle plates, all others Mitek). You review everything before it posts, and a posted adjustment can be undone below.</div>
+                  <div class="panel-sub">Add the <strong>Material Summary</strong> file for each job. The site turns its lumber into the lengths QuickBooks actually stocks (short pieces are combined into whole boards, odd lengths sized to the nearest stocked length, quantities rounded up to whole pieces) and posts <strong>two inventory adjustments in All Truss</strong>: lumber to <strong>Dimensional Lumber</strong> and plates to <strong>Metal Connector Plates</strong>, each to the sub-account for the job&rsquo;s category (Residential 51006 / 51011, Commercial 51007 / 51012, Agriculture 51008 / 51013). Ag jobs relieve Eagle plates, all others Mitek. You review everything before it posts, and a posted adjustment can be undone below.</div>
                 </div>
               </div>
               <div id="rl-qbo-status" style="font-size:13px; color:var(--text-secondary);"></div>
@@ -4317,7 +4317,20 @@ var RELIEF = (function(){
 
 
   // ---------- Material relief: Material Summary files -> QuickBooks inventory adjustments ----------
-  var RL_CO = "alltruss", RL_ACCT = { lumber: "51005", plates: "51010" };
+  var RL_CO = "alltruss";
+  // each job's category decides which sub-account its relief posts to
+  var RL_CATS = { residential: "Residential", commercial: "Commercial", agricultural: "Agriculture" };
+  var RL_ACCT = { lumber: { residential: "51006", commercial: "51007", agricultural: "51008" }, plates: { residential: "51011", commercial: "51012", agricultural: "51013" } };
+  var RL_PARENT = { lumber: "Dimensional Lumber", plates: "Metal Connector Plates" };
+  function rlAllAcctNums(){ var a = []; ["lumber", "plates"].forEach(function(k){ Object.keys(RL_ACCT[k]).forEach(function(c){ a.push(RL_ACCT[k][c]); }); }); return a; }
+  function rlCat(j){
+    var v = j.catOverride || j.parsed.category || "";
+    if(/^res/i.test(v)) return "residential"; if(/^com/i.test(v)) return "commercial"; if(/^ag/i.test(v)) return "agricultural";
+    return null;
+  }
+  function rlAcctNum(j, kind){ var c = rlCat(j); return c ? RL_ACCT[kind][c] : null; }
+  function rlAcctLabel(j, kind){ var n = rlAcctNum(j, kind), a = n && rl.accounts[n]; return n ? n + " " + RL_PARENT[kind] + ": " + RL_CATS[rlCat(j)] : ""; }
+  function rlReady(j){ return !!(j.res && !j.res.problems && rlCat(j) && rlTodo(j).length && !(j.stage && j.stage.reviewed)); }
   var rl = { inited: false, stocked: null, stockedInfo: null, stockedRows: [], items: [], index: null, accounts: {}, jobs: [], history: [], busy: false, invRows: null, invLabel: "", seq: 0 };
   function rlEl(id){ return document.getElementById(id); }
   function rlInt(n){ return Number(n).toLocaleString("en-US", { maximumFractionDigits: 3 }); }
@@ -4407,17 +4420,17 @@ var RELIEF = (function(){
     try{
       var a = await qbiCall("inventory_items", { company_key: RL_CO });
       rl.items = a.items || []; rl.index = RELIEF.buildIndex(rl.items);
-      var c = await qbiCall("adjustment_accounts", { company_key: RL_CO, account_nums: [RL_ACCT.lumber, RL_ACCT.plates] });
+      var c = await qbiCall("adjustment_accounts", { company_key: RL_CO, account_nums: rlAllAcctNums() });
       rl.accounts = c.accounts || {};
       rlQboStatus();
     }catch(e){ rl.index = null; st.innerHTML = '<span class="badge st-critical">QuickBooks not reachable</span> ' + escHtml(e.message) + ' (All Truss must be connected in Settings.)'; }
     rlConvertAll(); rlRenderJobs();
   }
   function rlQboStatus(){
-    var miss = [RL_ACCT.lumber, RL_ACCT.plates].filter(function(n){ return !rl.accounts[n]; });
+    var miss = rlAllAcctNums().filter(function(n){ return !rl.accounts[n]; });
     var st = rlEl("rl-qbo-status");
     st.innerHTML = '<span class="badge ' + (miss.length ? "st-warn" : "st-active") + '">All Truss</span> ' + rl.items.length + ' inventory items read from QuickBooks.' +
-      (miss.length ? ' <strong style="color:var(--critical);">QuickBooks has no account numbered ' + miss.join(" or ") + ' &mdash; posting is blocked until it does.</strong>' : ' Accounts ' + RL_ACCT.lumber + ' ' + escHtml(rl.accounts[RL_ACCT.lumber].Name) + ' and ' + RL_ACCT.plates + ' ' + escHtml(rl.accounts[RL_ACCT.plates].Name) + ' found.');
+      (miss.length ? ' <strong style="color:var(--critical);">QuickBooks has no account numbered ' + miss.join(", ") + ' &mdash; posting is blocked until it does.</strong>' : ' All six lumber and plate accounts (51006&ndash;51008, 51011&ndash;51013) found.');
   }
   async function rlLoadHistory(){
     try{
@@ -4460,7 +4473,7 @@ var RELIEF = (function(){
   }
   function rlConvertAll(){
     rl.jobs.forEach(function(j){
-      j.res = (rl.stocked && rl.index && !j.parsed.errors.length) ? RELIEF.convert(j.parsed, { stocked: rl.stocked, index: rl.index, overrides: j.overrides }) : null;
+      j.res = (rl.stocked && rl.index && !j.parsed.errors.length) ? RELIEF.convert(Object.assign({}, j.parsed, { category: rlCat(j) === "agricultural" ? "Agricultural" : (rlCat(j) ? RL_CATS[rlCat(j)] : (j.parsed.category || "")) }), { stocked: rl.stocked, index: rl.index, overrides: j.overrides }) : null;
       j.stage = null;
     });
   }
@@ -4503,15 +4516,20 @@ var RELIEF = (function(){
     });
     return h + "</tbody></table>";
   }
+  function rlCatSelect(j){
+    var cur = rlCat(j);
+    return '<select data-cat="' + j.id + '">' + (cur ? "" : '<option value="">Choose…</option>') + Object.keys(RL_CATS).map(function(k){ return '<option value="' + k + '"' + (cur === k ? " selected" : "") + ">" + RL_CATS[k] + "</option>"; }).join("") + "</select>";
+  }
   function rlJobCard(j){
     var p = j.parsed, h = '<div class="rl-job" data-job="' + j.id + '">';
     h += '<div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;"><div><h4>' + escHtml(p.job_number || "(no job number)") + " &mdash; " + escHtml(p.job_name || "") +
-      (j.res && j.res.ag ? ' <span class="badge st-warn">Ag &middot; Eagle plates</span>' : "") + '</h4><div class="rl-sub">' + escHtml(j.file) + (p.category ? " &middot; " + escHtml(p.category) : "") + '</div></div><button type="button" class="btn-sm" data-remove="' + j.id + '">Remove</button></div>';
+      (j.res && j.res.ag ? ' <span class="badge st-warn">Ag &middot; Eagle plates</span>' : "") + '</h4><div class="rl-sub">' + escHtml(j.file) + (p.category ? " &middot; file says " + escHtml(p.category) : "") + ' &middot; Category: ' + rlCatSelect(j) + '</div></div><button type="button" class="btn-sm" data-remove="' + j.id + '">Remove</button></div>';
     if(p.errors.length){ h += '<div class="rl-note bad">' + escHtml(p.errors.join(" ")) + "</div>"; return h + "</div>"; }
     if(!rl.stocked){ h += '<div class="rl-note warn">Load the Inventory workbook above first.</div>'; return h + "</div>"; }
     if(!rl.index){ h += '<div class="rl-note warn">Waiting for QuickBooks&rsquo; inventory items.</div>'; return h + "</div>"; }
     var res = j.res; j.docs = { lumber: rlDocFor(j, "lumber"), plates: rlDocFor(j, "plates") };
     var todo = rlTodo(j);
+    if(!rlCat(j)) h += '<div class="rl-note bad"><strong>The file&rsquo;s category (' + escHtml(p.category || "blank") + ') isn&rsquo;t Residential, Commercial or Agriculture.</strong> Choose one above so the relief posts to the right account.</div>';
     var lines = res.lumber.lines.concat(res.plates.lines).filter(function(l){ return !rlPosted(j, l.key.indexOf("plate|") === 0 ? "plates" : "lumber"); });
     var probs = lines.filter(function(l){ return l.status === "problem"; }), sized = lines.filter(function(l){ return l.status === "sized"; });
     if(probs.length){
@@ -4522,7 +4540,7 @@ var RELIEF = (function(){
       h += '<details class="rl-note warn"><summary style="cursor:pointer;"><strong>' + sized.length + " line" + (sized.length > 1 ? "s were" : " was") + " sized to a stocked length</strong> (your sizing rule) &mdash; click to review or change</summary>" +
         sized.map(function(l){ return '<div class="rl-line"><span>' + rlInt(l.qty) + " &times; " + escHtml(l.len) + " " + escHtml(l.name) + " &rarr; " + escHtml(l.to) + " (" + escHtml(RELIEF.HOW[l.how]) + ")</span>" + rlLineFix(j, l) + "</div>"; }).join("") + "</details>";
     }
-    h += (rlPosted(j, "lumber") ? "" : rlItemTable("Lumber &rarr; " + RL_ACCT.lumber + " Dimensional Lumber", res.lumber)) + (rlPosted(j, "plates") ? "" : rlItemTable("Plates &rarr; " + RL_ACCT.plates + " Metal Connector Plates", res.plates));
+    h += (rlPosted(j, "lumber") ? "" : rlItemTable("Lumber &rarr; " + rlAcctLabel(j, "lumber"), res.lumber)) + (rlPosted(j, "plates") ? "" : rlItemTable("Plates &rarr; " + rlAcctLabel(j, "plates"), res.plates));
     ["lumber", "plates"].forEach(function(k){
       var po = rlPosted(j, k);
       if(po) h += '<div class="rl-note ok">' + (k === "lumber" ? "Lumber" : "Plates") + " relief already posted as <strong>" + escHtml(po.doc_number) + "</strong> (QuickBooks #" + escHtml(po.qbo_id || "") + ").</div>";
@@ -4536,7 +4554,7 @@ var RELIEF = (function(){
     }
     h += '<div class="row-actions" style="margin-top:10px;">';
     if(!todo.length) h += '<span class="rl-sub">Nothing left to post for this job.</span>';
-    else if(probs.length) h += '<button type="button" class="btn-primary" style="width:auto;" disabled>Resolve the lines above first</button>';
+    else if(probs.length || !rlCat(j)) h += '<button type="button" class="btn-primary" style="width:auto;" disabled>Resolve the notes above first</button>';
     else if(j.stage && j.stage.reviewed && j.stage.results.every(function(r){ return r.ok; })) h += '<button type="button" class="btn-primary" style="width:auto;" data-post="' + j.id + '">Confirm &mdash; post ' + j.stage.results.map(function(r){ return escHtml(r.doc_number); }).join(" and ") + ' to QuickBooks</button>';
     else h += '<button type="button" class="btn-primary" style="width:auto;" data-review="' + j.id + '">Review ' + todo.map(function(k){ return escHtml(j.docs[k]); }).join(" and ") + "</button>";
     return h + "</div></div>";
@@ -4545,7 +4563,7 @@ var RELIEF = (function(){
   function rlRenderJobs(){
     var box = rlEl("rl-jobs");
     box.innerHTML = rl.jobs.length ? rl.jobs.map(rlJobCard).join("") : '<div class="rl-sub">No jobs added yet.</div>';
-    var ready = rl.jobs.filter(function(j){ return j.res && !j.res.problems && rlTodo(j).length && !(j.stage && j.stage.reviewed); });
+    var ready = rl.jobs.filter(rlReady);
     var reviewed = rl.jobs.filter(function(j){ return j.stage && j.stage.reviewed && j.stage.results.every(function(r){ return r.ok; }); });
     rlEl("rl-bulk").hidden = rl.jobs.length < 2;
     rlEl("rl-review-all").disabled = !ready.length || rl.busy;
@@ -4554,6 +4572,8 @@ var RELIEF = (function(){
     rlEl("rl-post-all").textContent = "Post " + reviewed.length + " reviewed job" + (reviewed.length === 1 ? "" : "s");
   }
   function rlJobChange(ev){
+    var c = ev.target.closest("select[data-cat]");
+    if(c){ var jj = rl.jobs.filter(function(x){ return x.id === +c.getAttribute("data-cat"); })[0]; if(jj){ jj.catOverride = c.value || null; rlConvertAll(); rlRenderJobs(); } return; }
     var s = ev.target.closest("select[data-fix]"); if(!s) return;
     var j = rl.jobs.filter(function(x){ return x.id === +s.getAttribute("data-job") || x.id === +s.getAttribute("data-fix"); })[0]; if(!j) return;
     var key = s.getAttribute("data-key");
@@ -4570,7 +4590,7 @@ var RELIEF = (function(){
     var date = rlEl("rl-date").value, adjs = [];
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Choose the adjustment date first.");
     rlTodo(j).forEach(function(k){
-      adjs.push({ doc_number: j.docs[k], txn_date: date, account_num: RL_ACCT[k], file_key: j.key, job_number: j.parsed.job_number, kind: k,
+      adjs.push({ doc_number: j.docs[k], txn_date: date, account_num: rlAcctNum(j, k), file_key: j.key, job_number: j.parsed.job_number, kind: k,
         memo: "Material relief " + j.parsed.job_number + (j.parsed.job_name ? " - " + j.parsed.job_name : ""),
         lines: j.res[k].items.map(function(x){ return { item_id: x.item_id, item_name: x.item_name, qty_diff: x.qty_diff }; }) });
     });
@@ -4587,7 +4607,7 @@ var RELIEF = (function(){
     rl.busy = false; rlRenderJobs();
   }
   async function rlReviewAll(){
-    var ready = rl.jobs.filter(function(j){ return j.res && !j.res.problems && rlTodo(j).length && !(j.stage && j.stage.reviewed); });
+    var ready = rl.jobs.filter(rlReady);
     for(var i = 0; i < ready.length; i++){ rlEl("rl-bulk-status").textContent = "Reviewing " + (i + 1) + " of " + ready.length + "…"; await rlReview(ready[i]); }
     rlEl("rl-bulk-status").textContent = "";
   }
