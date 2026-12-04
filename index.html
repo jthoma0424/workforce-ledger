@@ -3439,14 +3439,17 @@ window.addEventListener("unhandledrejection", function(e){
   var QBO_RET = (function(){ var q = new URLSearchParams(window.location.search); return q.get("qbo") ? { res: q.get("qbo"), key: q.get("qbokey") || "", to: q.get("qboto") || "qbinv", msg: q.get("qbomsg") || "" } : null; })();
   function isAdmin(){ return currentRole === "admin"; }
   async function loadRole(session){
-    currentRole = "viewer";
+    // Work out the role first and assign it once at the end: resetting to "viewer" up front made every token refresh
+    // briefly look like a non-admin sign-in, and a tab opened in that moment showed "needs an admin sign-in".
+    var role = "viewer";
     try{
       if(session && session.user){
         var r = await sb.from("user_roles").select("role").eq("user_id", session.user.id).maybeSingle();
-        if(!r.error && r.data && r.data.role === "admin") currentRole = "admin";
-        else if(!r.error && r.data && r.data.role === "mobile") currentRole = "mobile";
+        if(!r.error && r.data && r.data.role === "admin") role = "admin";
+        else if(!r.error && r.data && r.data.role === "mobile") role = "mobile";
       }
     }catch(e){ /* stay viewer on any error */ }
+    currentRole = role;
     applyRoleUI();
   }
   function applyRoleUI(){
@@ -3454,6 +3457,7 @@ window.addEventListener("unhandledrejection", function(e){
     document.body.classList.toggle("role-mobile", currentRole === "mobile");
     Array.prototype.forEach.call(document.querySelectorAll(".admin-only"), function(el){ el.hidden = !admin; });
     if(typeof applyFinanceRole === "function") applyFinanceRole();
+    if(admin && currentCompany === "alltruss" && typeof jpInit === "function" && jp && jp.inited && !jp.res) jpInit();   // the role arrived after the tab opened
   }
 
   var loginView = document.getElementById("login-view");
