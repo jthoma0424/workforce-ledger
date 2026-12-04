@@ -641,7 +641,7 @@ async function sendBills(key: string, bills: Bill[], dryRun: boolean, userId: st
 // Posts QuickBooks "Inventory quantity adjustments" (quantity only; QuickBooks books the cost). Needs QuickBooks Online Plus/Advanced
 // with inventory tracking on. Every adjustment is logged in public.relief_log so a file can't be posted twice and can be undone.
 type AdjLine = { item_id: string; item_name?: string; qty_diff: number };
-type Adj = { doc_number: string; txn_date: string; account_num: string; memo?: string; file_key: string; job_number?: string; kind: string; lines: AdjLine[] };
+type Adj = { doc_number: string; txn_date: string; account_num: string; memo?: string; file_key: string; job_number?: string; invoice_number?: string; job_name?: string; category?: string; kind: string; lines: AdjLine[] };
 
 async function inventoryItems(key: string) {
   // no filter in the query itself (not every Item field can be filtered); keep the inventory items in code
@@ -716,10 +716,17 @@ async function sendAdjustments(key: string, adjs: Adj[], dryRun: boolean, userId
         const created = await qbo(key, "inventoryadjustment", { method: "POST", body: JSON.stringify(payload) });
         const made = created.InventoryAdjustment;
         r.ok = true; r.status = "created"; r.qbo_id = made?.Id;
-        const { error } = await admin.from("relief_log").insert({
+        const logRow: any = {
           realm_id: conn.realm_id, company_key: key, env: ENV, doc_number: doc, qbo_id: made?.Id, kind: a.kind, file_key: a.file_key,
           job_number: a.job_number ?? null, account_num: String(a.account_num), txn_date: a.txn_date, lines: a.lines, status: "posted", created_by: userId,
-        });
+        };
+        const extra = { invoice_number: a.invoice_number ? String(a.invoice_number).trim() : null, job_name: a.job_name ?? null, category: a.category ?? null };
+        let { error } = await admin.from("relief_log").insert({ ...logRow, ...extra });
+        if (error && /invoice_number|job_name|category/i.test(error.message)) {
+          // the job-profit columns aren't in the database yet (all_truss_job_profit.sql): save the log without them
+          ({ error } = await admin.from("relief_log").insert(logRow));
+          if (!error) r.warning = "Posted. Run all_truss_job_profit.sql in Supabase so job profit can match this relief to its invoice.";
+        }
         if (error) r.warning = "Posted to QuickBooks, but the site's log didn't save (run qbo_material_relief.sql): " + error.message;
       }
     } catch (e) {
@@ -739,6 +746,110 @@ async function undoAdjustment(key: string, docNumber: string, userId: string) {
   await qbo(key, "inventoryadjustment?operation=delete", { method: "POST", body: JSON.stringify({ Id: ia.Id, SyncToken: ia.SyncToken }) });
   await admin.from("relief_log").update({ status: "deleted", deleted_at: new Date().toISOString(), deleted_by: userId }).eq("id", row.id);
   return { ok: true, doc_number: docNumber, qbo_id: row.qbo_id };
+}
+
+// ---------- job profit: QuickBooks invoices less the cost of each job's posted material relief ----------
+const RELIEF_ACCT_CATS: Record<string, string> = { "51006": "Residential", "51007": "Commercial", "51008": "Agriculture", "51011": "Residential", "51012": "Commercial", "51013": "Agriculture" };
+const invKey = (s: unknown) => String(s ?? "").replace(/\s+/g, "").toUpperCase();
+function invKeys(s: unknown): string[] {
+  const k = invKey(s), out: string[] = [];
+  if (!k || !/\d/.test(k)) return out;          // "REBUILD", "A", "C" are not invoice numbers
+  out.push(k);
+  if (/^U\d/.test(k)) out.push(k.slice(1));
+  return out;
+}
+const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(n) ? n : 0; };
+function walkReport(rows: any[] | undefined, fn: (cols: any[]) => void) {
+  for (const r of rows ?? []) {
+    if (r.ColData && (r.type === "Data" || !r.Header)) fn(r.ColData);
+    if (r.Rows?.Row) walkReport(r.Rows.Row, fn);
+  }
+}
+// dollars posted to the six lumber/plate expense accounts, by the adjustment's reference number (QuickBooks values the qty change itself)
+async function reliefCosts(key: string, docs: string[], from: string, to: string) {
+  const out = new Map<string, number>();
+  if (!docs.length) return out;
+  const ids: string[] = [];
+  for (const n of Object.keys(RELIEF_ACCT_CATS)) { const a = await accountByNumber(key, n); if (a) ids.push(String(a.Id)); }
+  if (!ids.length) throw new HttpError(409, "QuickBooks has none of the lumber/plate accounts (51006-51008, 51011-51013).");
+  const rep = await qbo(key, `reports/GeneralLedger?start_date=${from}&end_date=${to}&account=${ids.join(",")}&accounting_method=Accrual&sort_by=tx_date`);
+  const titles: string[] = (rep.Columns?.Column ?? []).map((c: any) => String(c.ColTitle ?? ""));
+  const iNum = titles.findIndex((t) => /^num/i.test(t)), iAmt = titles.findIndex((t) => /^amount/i.test(t));
+  if (iNum < 0 || iAmt < 0) throw new HttpError(502, "QuickBooks' General Ledger report didn't have Num and Amount columns.");
+  const want = new Set(docs.map(invKey));
+  walkReport(rep.Rows?.Row, (cols) => {
+    const doc = invKey(cols[iNum]?.value);
+    if (!doc || !want.has(doc)) return;
+    out.set(doc, Math.round(((out.get(doc) ?? 0) + num(cols[iAmt]?.value)) * 100) / 100);
+  });
+  return out;
+}
+async function jobProfit(key: string, from: string, to: string) {
+  if (!isDate(from) || !isDate(to)) throw new HttpError(400, "Give a start and end date.");
+  if (from > to) throw new HttpError(400, "The start date is after the end date.");
+  if ((Date.parse(to) - Date.parse(from)) / 864e5 > 93) throw new HttpError(400, "Pick 93 days or fewer at a time.");
+  const conn = await getConnection(key);
+  const invoices = await listAll(key, "Invoice", "*", `where TxnDate >= '${from}' and TxnDate <= '${to}'`);
+
+  // posted relief for this company (paged: the log grows over time)
+  const reliefRows: any[] = [];
+  for (let off = 0; off < 20000; off += 1000) {
+    const { data, error } = await admin.from("relief_log")
+      .select("doc_number,kind,job_number,invoice_number,job_name,category,account_num,txn_date")
+      .eq("realm_id", conn.realm_id).eq("status", "posted").order("id", { ascending: true }).range(off, off + 999);
+    if (error) throw new HttpError(500, /invoice_number|job_name|category/i.test(error.message)
+      ? "Run all_truss_job_profit.sql in the Supabase SQL editor first (it adds the columns job profit needs)." : error.message);
+    reliefRows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  const byInvKey = new Map<string, any[]>();
+  for (const r of reliefRows) for (const k of invKeys(r.invoice_number)) { const l = byInvKey.get(k) ?? []; if (!l.includes(r)) l.push(r); byInvKey.set(k, l); }
+
+  const matched = new Map<any, any[]>();       // invoice -> relief rows
+  const used = new Set<any>();
+  for (const inv of invoices) {
+    const rows: any[] = [];
+    for (const k of invKeys(inv.DocNumber)) for (const r of byInvKey.get(k) ?? []) if (!rows.includes(r)) rows.push(r);
+    if (rows.length) { matched.set(inv, rows); rows.forEach((r) => used.add(r)); }
+  }
+  // relief that carries no invoice number (or one that matched nothing): look for the job number in the invoice's memo and line text
+  const loose = reliefRows.filter((r) => !used.has(r) && r.job_number);
+  if (loose.length) {
+    for (const inv of invoices) {
+      if (matched.has(inv)) continue;
+      const text = invKey([inv.CustomerMemo?.value, inv.PrivateNote, ...(inv.Line ?? []).map((l: any) => l.Description)].join(" "));
+      const rows = loose.filter((r) => !used.has(r) && text.includes(invKey(r.job_number)));
+      if (rows.length) { matched.set(inv, rows); rows.forEach((r) => used.add(r)); }
+    }
+  }
+
+  // dollars for every matched adjustment, from the General Ledger
+  const docs = [...new Set([...matched.values()].flat().map((r) => String(r.doc_number)))];
+  let costs = new Map<string, number>();
+  if (docs.length) {
+    const dates = [...matched.values()].flat().map((r) => String(r.txn_date)).filter(isDate).sort();
+    const start = dates[0] ?? from, end = dates[dates.length - 1] ?? to;
+    costs = await reliefCosts(key, docs, start < from ? start : from, end > to ? end : to);
+  }
+
+  const jobs: any[] = [], unmatched: any[] = [];
+  for (const inv of invoices) {
+    const base = { invoice_id: String(inv.Id), invoice_number: String(inv.DocNumber ?? ""), date: String(inv.TxnDate), customer: String(inv.CustomerRef?.name ?? ""), total: Math.round(num(inv.TotalAmt) * 100) / 100 };
+    const rows = matched.get(inv);
+    if (!rows) { unmatched.push(base); continue; }
+    let lumber = 0, plates = 0, missing = false;
+    const relief = rows.map((r) => {
+      const c = costs.get(invKey(r.doc_number));
+      if (c === undefined) missing = true;
+      else if (r.kind === "plates") plates += c; else lumber += c;
+      return { doc_number: String(r.doc_number), kind: String(r.kind), cost: c ?? null };
+    });
+    const first = rows[0];
+    const cat = RELIEF_ACCT_CATS[String(first.account_num)] ?? (/^res/i.test(first.category ?? "") ? "Residential" : /^com/i.test(first.category ?? "") ? "Commercial" : /^ag/i.test(first.category ?? "") ? "Agriculture" : "Other");
+    jobs.push({ ...base, job_number: [...new Set(rows.map((r) => String(r.job_number ?? "")).filter(Boolean))].join(", "), job_name: String(first.job_name ?? ""), category: cat,
+      lumber: Math.round(lumber * 100) / 100, plates: Math.round(plates * 100) / 100, relief, cost_missing: missing });
+  }
+  return { env: ENV, from, to, jobs, unmatched, invoice_count: invoices.length };
 }
 // the Inventory workbook's stocked lengths, replaced as a whole each time one is loaded
 async function saveStocked(key: string, rows: { base: string; length_ft: number; beginning?: number; ending?: number }[], label: string) {
@@ -790,6 +901,7 @@ Deno.serve(async (req) => {
       case "validate_adjustments": return json(await sendAdjustments(key, body.adjustments, true, who.user.id));
       case "send_adjustments": return json(await sendAdjustments(key, body.adjustments, false, who.user.id));
       case "undo_adjustment": return json(await undoAdjustment(key, body.doc_number, who.user.id));
+      case "job_profit": return json(await jobProfit(key, body.from, body.to));
       case "save_stocked": return json(await saveStocked(key, body.rows, body.label));
       default: return json({ error: "Unknown action." }, 400);
     }
