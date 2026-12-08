@@ -856,6 +856,13 @@
   .jp-controls .crud-field{ margin:0; }
   .jp-quick{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   #jp-kpis, #jp-kpis2{ margin-top:12px; }
+  .sc-chips{display:flex; gap:6px; flex-wrap:wrap; margin:0 0 8px;}
+  .sc-chips .pill{padding:5px 11px; font-size:12.5px;}
+  .sc-form{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:0 18px; margin-top:6px;}
+  .sc-form .crud-field.full{grid-column:1/-1;}
+  .sc-sid-row{display:grid; grid-template-columns:90px 1fr 1fr auto; gap:8px; margin-bottom:8px; align-items:center;}
+  .sc-sid-row input{padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--page); font-size:13px; width:100%;}
+  .sc-h{font-size:12px; font-weight:600; color:var(--text-secondary); margin:14px 0 8px; text-transform:uppercase; letter-spacing:.05em;}
   .sticky-hbar{position:sticky; bottom:0; z-index:6; overflow-x:auto; overflow-y:hidden; height:16px; margin-top:2px; background:var(--surface-1); border-top:1px solid var(--border);}
   .sticky-hbar > div{height:1px;}
   .sticky-hbar::-webkit-scrollbar{height:12px;}
@@ -1225,6 +1232,7 @@
         <button class="pill active" type="button" data-section="home">Home</button>
         <button class="pill" type="button" data-section="finance">Finance overview</button>
         <button class="pill" type="button" data-section="customers">Customers</button>
+        <button class="pill admin-only" type="button" data-section="companies" hidden>Companies</button>
         <button class="pill" type="button" data-section="invoices">Invoices</button>
         <button class="pill" type="button" data-section="placements">Placements &amp; workforce</button>
         <button class="pill" type="button" data-section="payroll">Payroll &amp; commissions</button>
@@ -1340,6 +1348,86 @@
                     <tbody></tbody>
                   </table>
                 </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <div class="view" id="view-companies" hidden>
+          <div id="sc-list-view">
+            <div class="loading-row" id="sc-loading"><span class="spinner"></span>Loading companies&hellip;</div>
+            <div class="login-msg err" id="sc-err" style="display:none; margin-bottom:16px;"></div>
+            <div id="sc-list" hidden>
+              <div class="panel-row" style="grid-template-columns:1fr;">
+                <section class="panel">
+                  <div class="panel-head">
+                    <div>
+                      <div class="panel-title">Staffing companies</div>
+                      <div class="panel-sub" id="sc-count-sub">Click a company for its profile, customers and documents. Admins only.</div>
+                    </div>
+                    <button type="button" class="btn-sm" id="sc-add-btn">+ Add company</button>
+                  </div>
+                  <div class="table-scroll">
+                    <table class="data-table" id="sc-table">
+                      <thead><tr><th>Company</th><th>EIN</th><th>Location</th><th class="num-col">Customers</th><th class="num-col">Active</th><th class="num-col">Documents</th></tr></thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+
+          <div id="sc-detail-view" hidden>
+            <button type="button" class="btn-ghost" id="sc-back-btn" style="margin-bottom:14px;">&larr; Back to companies</button>
+            <div class="login-msg err" id="sc-detail-err" style="display:none; margin-bottom:16px;"></div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <div class="panel-title" id="sc-name" style="font-size:19px;"></div>
+                    <div class="panel-sub" id="sc-sub"></div>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn" id="sc-edit-btn">Edit profile</button>
+                  </div>
+                </div>
+                <div id="sc-profile"></div>
+              </section>
+            </div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head"><div>
+                  <div class="panel-title">Customers</div>
+                  <div class="panel-sub" id="sc-cust-sub"></div>
+                </div></div>
+                <div class="table-scroll">
+                  <table class="data-table" id="sc-cust-table">
+                    <thead><tr><th>Customer</th><th>Status</th><th>Office code</th><th>WC class</th><th>Terms</th><th class="num-col">Open balance</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head"><div>
+                  <div class="panel-title">Documents</div>
+                  <div class="panel-sub">EIN paperwork, quarterly payroll reports, W-2s and W-3s, insurance and licenses &mdash; admins only</div>
+                </div></div>
+                <div class="doc-upload-row">
+                  <input type="file" id="sc-doc-file" multiple>
+                  <select id="sc-doc-cat"></select>
+                  <input type="text" id="sc-doc-period" placeholder="Period, e.g. 2026 Q3 or 2025" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface-1); font-size:13px; width:200px;">
+                  <button type="button" class="btn-sm" id="sc-doc-upload">Upload</button>
+                </div>
+                <div class="login-msg err" id="sc-doc-err" style="display:none;"></div>
+                <div class="sc-chips" id="sc-doc-chips"></div>
+                <label class="archive-toggle" style="padding:2px 2px 8px;"><input type="checkbox" id="sc-doc-removed">Show removed</label>
+                <div id="sc-doc-list"></div>
               </section>
             </div>
           </div>
@@ -4635,10 +4723,12 @@ var RELIEF = (function(){
   })();
 
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "companies", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
+    custReturn = null; document.getElementById("cust-detail-back-btn").innerHTML = "&larr; Back to customers";
+    if(sec !== "companies" && typeof sc !== "undefined" && sc) sc.resumeId = null;
     var custDetail = document.getElementById("view-customer-detail");
     if(custDetail) custDetail.hidden = true;
     if(location.hash.indexOf("#customer/") === 0) history.replaceState(null, "", location.pathname + location.search);
@@ -4653,6 +4743,7 @@ var RELIEF = (function(){
     if(sec === "home"){ loadReminders(); loadDashboard().then(renderHomeBankBalances); }
     else if(sec === "finance") mountFinance();
     else if(sec === "customers") loadCustomers();
+    else if(sec === "companies") scInit();
     else if(sec === "invoices") loadInvoices();
     else if(sec === "placements") loadPlacements();
     else if(sec === "payroll" || sec === "paytools") loadPayroll();
@@ -4693,6 +4784,7 @@ var RELIEF = (function(){
     loadCustomerDetail(id);
   }
   document.getElementById("cust-detail-back-btn").addEventListener("click", function(){
+    if(custReturn === "companies"){ showSection("companies"); return; }   // scInit reopens the company we came from
     showSection("customers");
   });
   window.addEventListener("hashchange", function(){
@@ -6923,6 +7015,256 @@ var RELIEF = (function(){
       btn.disabled = false; btn.textContent = "Upload";
     }
   });
+
+  // ====================================================================
+  // Companies tab: the staffing companies, each with a profile (EIN, address, state tax IDs, ADP / QuickBooks / bank
+  // references), the customers under it, and its documents. Admin-only (EINs, tax IDs and W-2s are sensitive).
+  // ====================================================================
+  var SC_CATS = ["EIN Paperwork", "Quarterly Payroll Report", "W-2 / W-3", "Insurance & License", "Other"];
+  var sc = { companies: [], customers: [], profiles: {}, docCounts: {}, missingSql: false, cur: null, resumeId: null, docs: [], chip: "", editing: false };
+  var custReturn = null;
+
+  function scErr(id, msg){ var e = document.getElementById(id); if(!e) return; e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; }
+  function scSqlMsg(err){
+    return /company_(profiles|documents)|relation|schema cache|does not exist/i.test((err && err.message) || "")
+      ? "The Companies tables aren't set up yet. Run staffing_companies.sql in the Supabase SQL editor, then reload this page."
+      : "Couldn't load: " + ((err && err.message) || "unknown error");
+  }
+  function scFmtEin(v){
+    var d = String(v || "").replace(/\D/g, "");
+    return d.length === 9 ? d.slice(0, 2) + "-" + d.slice(2) : String(v || "").trim();
+  }
+  function scLocation(p){
+    if(!p) return "";
+    var line = [p.city, [p.state, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    return line;
+  }
+
+  async function scInit(){
+    if(!isAdmin()){ scErr("sc-err", "The Companies tab is for admins."); document.getElementById("sc-loading").hidden = true; return; }
+    var back = sc.resumeId; sc.resumeId = null;
+    document.getElementById("sc-detail-view").hidden = true;
+    document.getElementById("sc-list-view").hidden = false;
+    await scLoad();
+    if(back && sc.companies.some(function(c){ return c.id === back; })) scOpen(back);
+  }
+
+  async function scLoad(){
+    var loading = document.getElementById("sc-loading"), list = document.getElementById("sc-list");
+    loading.hidden = false; scErr("sc-err", "");
+    try{
+      var r = await Promise.all([
+        sb.from("companies").select("*"),
+        sb.from("customers").select("id,name,status,office_code,wc_class_code,invoice_terms,open_balance,company_id,parent_company,is_deleted"),
+        sb.from("company_profiles").select("*"),
+        sb.from("company_documents").select("id,company_id,is_deleted")
+      ]);
+      if(r[0].error) throw r[0].error;
+      if(r[1].error) throw r[1].error;
+      sc.missingSql = !!(r[2].error || r[3].error);
+      sc.companies = (r[0].data || []).filter(function(c){ return !c.is_deleted; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+      sc.customers = (r[1].data || []).filter(function(c){ return !c.is_deleted; });
+      sc.profiles = {}; (r[2].data || []).forEach(function(p){ sc.profiles[p.company_id] = p; });
+      sc.docCounts = {}; (r[3].data || []).forEach(function(d){ if(!d.is_deleted) sc.docCounts[d.company_id] = (sc.docCounts[d.company_id] || 0) + 1; });
+      if(sc.missingSql) scErr("sc-err", scSqlMsg(r[2].error || r[3].error));
+      scRenderList();
+      list.hidden = false;
+    }catch(e){ scErr("sc-err", scSqlMsg(e)); }
+    finally{ loading.hidden = true; }
+  }
+
+  function scCustomersOf(id){ return sc.customers.filter(function(c){ return c.company_id === id; }); }
+
+  function scRenderList(){
+    var body = document.querySelector("#sc-table tbody"); body.innerHTML = "";
+    sc.companies.forEach(function(c){
+      var p = sc.profiles[c.id], cu = scCustomersOf(c.id), active = cu.filter(function(x){ return x.status === "Active"; }).length;
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td class="strong"><a href="#" class="cust-link" data-sc="' + escHtml(c.id) + '">' + escHtml(c.name) + '</a></td><td>' + escHtml(p && p.ein ? scFmtEin(p.ein) : "—") + '</td><td>' +
+        escHtml(scLocation(p) || "—") + '</td><td class="num-col num">' + cu.length + '</td><td class="num-col num">' + active + '</td><td class="num-col num">' + (sc.docCounts[c.id] || 0) + '</td>';
+      body.appendChild(tr);
+    });
+    if(!sc.companies.length) body.innerHTML = '<tr><td colspan="6" class="empty-cell">No companies yet. Use + Add company.</td></tr>';
+    document.getElementById("sc-count-sub").textContent = sc.companies.length + " staffing companies. Click one for its profile, customers and documents. Admins only.";
+  }
+  document.getElementById("sc-table").addEventListener("click", function(ev){
+    var a = ev.target.closest ? ev.target.closest("a[data-sc]") : null;
+    if(!a) return; ev.preventDefault(); scOpen(a.getAttribute("data-sc"));
+  });
+  document.getElementById("sc-add-btn").addEventListener("click", async function(){
+    var name = window.prompt("Company name (for example Summit Strategies LLC):");
+    if(!name || !name.trim()) return;
+    var r = await sb.from("companies").insert({ id: genId("co"), name: name.trim() });
+    if(r.error){ scErr("sc-err", "Couldn't add the company: " + r.error.message); return; }
+    await scLoad();
+  });
+
+  function scOpen(id){
+    var c = sc.companies.filter(function(x){ return x.id === id; })[0]; if(!c) return;
+    sc.cur = id; sc.editing = false; sc.chip = ""; sc.docs = [];
+    document.getElementById("sc-list-view").hidden = true;
+    document.getElementById("sc-detail-view").hidden = false;
+    scErr("sc-detail-err", ""); scErr("sc-doc-err", "");
+    document.getElementById("sc-name").textContent = c.name;
+    document.getElementById("sc-doc-removed").checked = false;
+    document.getElementById("sc-doc-cat").innerHTML = SC_CATS.map(function(k){ return "<option>" + escHtml(k) + "</option>"; }).join("");
+    scRenderProfile(); scRenderCustomers(); scLoadDocs();
+    window.scrollTo(0, 0);
+  }
+  document.getElementById("sc-back-btn").addEventListener("click", function(){
+    sc.cur = null;
+    document.getElementById("sc-detail-view").hidden = true;
+    document.getElementById("sc-list-view").hidden = false;
+    scRenderList();
+  });
+
+  // ---- profile ----
+  function scField(label, value, full){ return '<div class="detail-field' + (full ? " full" : "") + '"><div class="dl">' + escHtml(label) + '</div><div class="dv">' + (value ? escHtml(value) : "—") + '</div></div>'; }
+  function scRenderProfile(){
+    var box = document.getElementById("sc-profile"), p = sc.profiles[sc.cur] || {}, editBtn = document.getElementById("sc-edit-btn");
+    editBtn.hidden = sc.editing;
+    document.getElementById("sc-sub").textContent = [scLocation(p), p.ein ? "EIN " + scFmtEin(p.ein) : ""].filter(Boolean).join(" · ");
+    if(sc.editing){ scRenderForm(box, p); return; }
+    var addr = [p.address_line1, p.address_line2, scLocation(p)].filter(Boolean).join("\n");
+    var h = '<div class="detail-grid">' + scField("EIN", scFmtEin(p.ein)) + scField("Address", addr, true) + scField("ADP client ID", p.adp_client_id) + scField("QuickBooks company name", p.qbo_company_name) +
+      scField("Bank", [p.bank_name, p.bank_last4 ? "ending " + p.bank_last4 : ""].filter(Boolean).join(" ")) + (p.notes ? scField("Notes", p.notes, true) : "") + "</div>";
+    var ids = Array.isArray(p.state_ids) ? p.state_ids : [];
+    h += '<div class="sc-h">State tax accounts</div>';
+    h += ids.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>State</th><th>Withholding ID</th><th>Unemployment (SUI) ID</th></tr></thead><tbody>' +
+      ids.map(function(x){ return "<tr><td class=\"strong\">" + escHtml(x.state || "") + "</td><td>" + escHtml(x.withholding_id || "—") + "</td><td>" + escHtml(x.sui_id || "—") + "</td></tr>"; }).join("") + "</tbody></table></div>"
+      : '<div class="empty-note">None entered yet. Use Edit profile.</div>';
+    box.innerHTML = h;
+  }
+  function scInput(id, label, val, full, ph){ return '<div class="crud-field' + (full ? " full" : "") + '"><label for="' + id + '">' + escHtml(label) + '</label><input type="text" id="' + id + '" value="' + escHtml(val || "") + '"' + (ph ? ' placeholder="' + escHtml(ph) + '"' : "") + "></div>"; }
+  function scRenderForm(box, p){
+    var ids = Array.isArray(p.state_ids) && p.state_ids.length ? p.state_ids : [{}];
+    box.innerHTML = '<div class="sc-form">' + scInput("sc-f-ein", "EIN", scFmtEin(p.ein), false, "12-3456789") + scInput("sc-f-a1", "Address line 1", p.address_line1, true) + scInput("sc-f-a2", "Address line 2", p.address_line2, true) +
+      scInput("sc-f-city", "City", p.city) + scInput("sc-f-state", "State", p.state, false, "NC") + scInput("sc-f-zip", "ZIP", p.zip) +
+      scInput("sc-f-adp", "ADP client ID", p.adp_client_id) + scInput("sc-f-qbo", "QuickBooks company name", p.qbo_company_name) + scInput("sc-f-bank", "Bank name", p.bank_name) + scInput("sc-f-last4", "Bank account, last 4 digits", p.bank_last4, false, "1234") +
+      '<div class="crud-field full"><label for="sc-f-notes">Notes</label><textarea id="sc-f-notes">' + escHtml(p.notes || "") + "</textarea></div></div>" +
+      '<div class="sc-h">State tax accounts</div><div id="sc-sids"></div><button type="button" class="btn-sm" id="sc-sid-add">+ Add a state</button>' +
+      '<div class="row-actions" style="margin-top:16px;"><button type="button" class="btn-primary" id="sc-save" style="width:auto;">Save profile</button> <button type="button" class="btn-ghost" id="sc-cancel">Cancel</button> <span id="sc-save-status" style="margin-left:10px; font-size:13px; color:var(--text-secondary);"></span></div>';
+    function addRow(x){
+      var d = document.createElement("div"); d.className = "sc-sid-row";
+      d.innerHTML = '<input type="text" class="sc-sid-state" placeholder="State" maxlength="2" value="' + escHtml(x.state || "") + '"><input type="text" class="sc-sid-wh" placeholder="Withholding ID" value="' + escHtml(x.withholding_id || "") + '"><input type="text" class="sc-sid-sui" placeholder="Unemployment (SUI) ID" value="' + escHtml(x.sui_id || "") + '"><button type="button" class="icon-btn danger">Remove</button>';
+      d.querySelector("button").addEventListener("click", function(){ d.remove(); });
+      document.getElementById("sc-sids").appendChild(d);
+    }
+    ids.forEach(addRow);
+    document.getElementById("sc-sid-add").addEventListener("click", function(){ addRow({}); });
+    document.getElementById("sc-cancel").addEventListener("click", function(){ sc.editing = false; scRenderProfile(); });
+    document.getElementById("sc-save").addEventListener("click", scSaveProfile);
+  }
+  document.getElementById("sc-edit-btn").addEventListener("click", function(){ sc.editing = true; scRenderProfile(); });
+  async function scSaveProfile(){
+    var st = document.getElementById("sc-save-status"), btn = document.getElementById("sc-save"), v = function(id){ return document.getElementById(id).value.trim(); };
+    var einRaw = v("sc-f-ein"), digits = einRaw.replace(/\D/g, "");
+    if(einRaw && digits.length !== 9){ st.style.color = "var(--critical)"; st.textContent = "An EIN has 9 digits (12-3456789)."; return; }
+    var last4 = v("sc-f-last4"); if(last4 && !/^\d{4}$/.test(last4)){ st.style.color = "var(--critical)"; st.textContent = "Enter only the last 4 digits of the bank account."; return; }
+    var sids = Array.prototype.map.call(document.querySelectorAll("#sc-sids .sc-sid-row"), function(r){
+      return { state: r.querySelector(".sc-sid-state").value.trim().toUpperCase(), withholding_id: r.querySelector(".sc-sid-wh").value.trim(), sui_id: r.querySelector(".sc-sid-sui").value.trim() };
+    }).filter(function(x){ return x.state || x.withholding_id || x.sui_id; });
+    var row = { company_id: sc.cur, ein: einRaw ? scFmtEin(einRaw) : null, address_line1: v("sc-f-a1") || null, address_line2: v("sc-f-a2") || null, city: v("sc-f-city") || null,
+      state: v("sc-f-state").toUpperCase() || null, zip: v("sc-f-zip") || null, adp_client_id: v("sc-f-adp") || null, qbo_company_name: v("sc-f-qbo") || null,
+      bank_name: v("sc-f-bank") || null, bank_last4: last4 || null, notes: document.getElementById("sc-f-notes").value.trim() || null, state_ids: sids };
+    btn.disabled = true; st.style.color = "var(--text-secondary)"; st.textContent = "Saving…";
+    var r = await sb.from("company_profiles").upsert(row, { onConflict: "company_id" });
+    btn.disabled = false;
+    if(r.error){ st.style.color = "var(--critical)"; st.textContent = scSqlMsg(r.error); return; }
+    sc.profiles[sc.cur] = Object.assign({}, sc.profiles[sc.cur] || {}, row); sc.editing = false; scRenderProfile();
+  }
+
+  // ---- customers ----
+  function scRenderCustomers(){
+    var rows = scCustomersOf(sc.cur).slice().sort(function(a, b){ return (Number(b.open_balance) || 0) - (Number(a.open_balance) || 0); });
+    var body = document.querySelector("#sc-cust-table tbody"); body.innerHTML = "";
+    var active = rows.filter(function(x){ return x.status === "Active"; }).length, bal = rows.reduce(function(s, x){ return s + (Number(x.open_balance) || 0); }, 0);
+    document.getElementById("sc-cust-sub").textContent = rows.length ? rows.length + " customers (" + active + " active) · " + fmtUSD(bal) + " open balance" : "";
+    rows.forEach(function(c){
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td class="strong"><a href="#customer/' + encodeURIComponent(c.id) + '" class="cust-link sc-cust-link">' + escHtml(c.name) + '</a></td><td>' + badgeFor(c.status) + "</td><td>" + escHtml(c.office_code || "—") + "</td><td>" +
+        escHtml(c.wc_class_code || "—") + "</td><td>" + escHtml(c.invoice_terms || "—") + '</td><td class="num-col num">' + fmtUSD(c.open_balance) + "</td>";
+      body.appendChild(tr);
+    });
+    if(!rows.length) body.innerHTML = '<tr><td colspan="6" class="empty-cell">No customers are assigned to this company yet.</td></tr>';
+  }
+  document.getElementById("sc-cust-table").addEventListener("click", function(ev){
+    var a = ev.target.closest ? ev.target.closest(".sc-cust-link") : null;
+    if(!a) return;
+    custReturn = "companies"; sc.resumeId = sc.cur;
+    document.getElementById("cust-detail-back-btn").innerHTML = "&larr; Back to company";
+  });
+
+  // ---- documents ----
+  async function scLoadDocs(){
+    var list = document.getElementById("sc-doc-list"); scErr("sc-doc-err", "");
+    list.innerHTML = '<div class="empty-note">Loading documents…</div>';
+    var r = await sb.from("company_documents").select("*").eq("company_id", sc.cur).order("created_at", { ascending: false });
+    if(r.error){ list.innerHTML = ""; scErr("sc-doc-err", scSqlMsg(r.error)); return; }
+    sc.docs = r.data || []; scRenderDocs();
+  }
+  function scRenderDocs(){
+    var removed = document.getElementById("sc-doc-removed").checked, list = document.getElementById("sc-doc-list"), chips = document.getElementById("sc-doc-chips");
+    var vis = sc.docs.filter(function(d){ return removed ? d.is_deleted : !d.is_deleted; });
+    var counts = {}; vis.forEach(function(d){ counts[d.category] = (counts[d.category] || 0) + 1; });
+    chips.innerHTML = "";
+    [""].concat(SC_CATS).forEach(function(k){
+      var b = document.createElement("button"); b.type = "button"; b.className = "pill" + (sc.chip === k ? " active" : "");
+      b.textContent = (k || "All") + " (" + (k ? (counts[k] || 0) : vis.length) + ")";
+      b.addEventListener("click", function(){ sc.chip = k; scRenderDocs(); });
+      chips.appendChild(b);
+    });
+    var shown = vis.filter(function(d){ return !sc.chip || d.category === sc.chip; });
+    if(!shown.length){ list.innerHTML = '<div class="empty-note">' + (removed ? "No removed documents." : "No documents here yet.") + "</div>"; return; }
+    shown.sort(function(a, b){
+      var ca = SC_CATS.indexOf(a.category), cb = SC_CATS.indexOf(b.category);
+      return ca - cb || String(b.period || "").localeCompare(String(a.period || "")) || String(b.created_at).localeCompare(String(a.created_at));
+    });
+    list.innerHTML = "";
+    shown.forEach(function(d){
+      var row = document.createElement("div"); row.className = "doc-row" + (d.is_deleted ? " removed" : "");
+      row.innerHTML = '<div><div class="doc-name">' + escHtml(d.file_name) + '</div><div class="doc-meta">' + escHtml(d.category) + (d.period ? " · " + escHtml(d.period) : "") + " · uploaded " + escHtml(fmtDateFull(String(d.created_at).slice(0, 10))) + "</div></div>";
+      var act = document.createElement("div"); act.className = "doc-actions";
+      function btn(label, cls, fn){ var b = document.createElement("button"); b.type = "button"; b.className = "icon-btn " + cls; b.textContent = label; b.addEventListener("click", fn); act.appendChild(b); return b; }
+      btn("Download", "", async function(ev){
+        var b = ev.currentTarget; b.disabled = true;
+        try{
+          var s = await sb.storage.from(DOC_BUCKET).createSignedUrl(d.storage_path, 60);
+          if(s.error) throw s.error; window.open(s.data.signedUrl, "_blank");
+        }catch(e){ scErr("sc-doc-err", "Couldn't open the file: " + (e.message || "unknown error")); }
+        b.disabled = false;
+      });
+      if(d.is_deleted) btn("Restore", "good", async function(){ await sb.from("company_documents").update({ is_deleted: false }).eq("id", d.id); sc.bump(d, -1, false); scLoadDocs(); });
+      else btn("Remove", "danger", async function(){
+        if(!window.confirm('Remove "' + d.file_name + '"?')) return;
+        await sb.from("company_documents").update({ is_deleted: true }).eq("id", d.id); sc.bump(d, -1, true); scLoadDocs();
+      });
+      row.appendChild(act); list.appendChild(row);
+    });
+  }
+  sc.bump = function(d, n, removing){ sc.docCounts[d.company_id] = Math.max(0, (sc.docCounts[d.company_id] || 0) + (removing ? -1 : 1)); };
+  document.getElementById("sc-doc-removed").addEventListener("change", scRenderDocs);
+  document.getElementById("sc-doc-upload").addEventListener("click", async function(){
+    var inp = document.getElementById("sc-doc-file"), files = Array.prototype.slice.call(inp.files || []), btn = this;
+    scErr("sc-doc-err", "");
+    if(!files.length){ scErr("sc-doc-err", "Choose at least one file first."); return; }
+    var cat = document.getElementById("sc-doc-cat").value, period = document.getElementById("sc-doc-period").value.trim() || null;
+    btn.disabled = true; var done = 0;
+    try{
+      for(var i = 0; i < files.length; i++){
+        btn.textContent = "Uploading " + (i + 1) + " of " + files.length + "…";
+        var f = files[i], path = "companies/" + sc.cur + "/" + Date.now() + "-" + i + "-" + f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        var up = await sb.storage.from(DOC_BUCKET).upload(path, f);
+        if(up.error) throw up.error;
+        var ins = await sb.from("company_documents").insert({ id: genId("cdoc"), company_id: sc.cur, file_name: f.name, storage_path: path, category: cat, period: period });
+        if(ins.error) throw ins.error;
+        done++; sc.docCounts[sc.cur] = (sc.docCounts[sc.cur] || 0) + 1;
+      }
+      inp.value = "";
+    }catch(e){ scErr("sc-doc-err", (done ? done + " uploaded before this error. " : "") + scSqlMsg(e)); }
+    btn.disabled = false; btn.textContent = "Upload"; scLoadDocs();
+  });
+
 
   // ---------- home page: calendar + reminders ----------
   var REMINDER_FIELDS = [
