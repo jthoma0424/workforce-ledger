@@ -863,6 +863,16 @@
   .sc-sid-row{display:grid; grid-template-columns:90px 1fr 1fr auto; gap:8px; margin-bottom:8px; align-items:center;}
   .sc-sid-row input{padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--page); font-size:13px; width:100%;}
   .sc-h{font-size:12px; font-weight:600; color:var(--text-secondary); margin:14px 0 8px; text-transform:uppercase; letter-spacing:.05em;}
+  .ib-grid input{width:100%; min-width:64px; padding:6px 7px; border:1px solid var(--border); border-radius:6px; background:var(--page); color:var(--text-primary); font-size:13px; font-family:inherit;}
+  .ib-grid input.ib-name{min-width:190px;}
+  .ib-grid input.ib-sm{min-width:52px; max-width:76px;}
+  .ib-grid td{padding:4px 6px;}
+  .ib-grid tr.ib-new td{background:rgba(255,200,0,.14);}
+  .ib-amount{margin-top:14px; font-size:15px; text-align:right;}
+  .ib-amount strong{font-size:24px; margin-left:12px;}
+  .ib-ed-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:0 18px;}
+  .ib-ed-grid .full{grid-column:1/-1;}
+  .ib-ed-grid textarea{min-height:84px;}
   .sticky-hbar{position:sticky; bottom:0; z-index:6; overflow-x:auto; overflow-y:hidden; height:16px; margin-top:2px; background:var(--surface-1); border-top:1px solid var(--border);}
   .sticky-hbar > div{height:1px;}
   .sticky-hbar::-webkit-scrollbar{height:12px;}
@@ -1237,6 +1247,7 @@
         <button class="pill" type="button" data-section="placements">Placements &amp; workforce</button>
         <button class="pill" type="button" data-section="payroll">Payroll &amp; commissions</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
+        <button class="pill admin-only" type="button" data-section="invbuilder" hidden>Invoice builder</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
         <button class="pill" type="button" data-section="mobile">Mobile summary</button>
@@ -2023,6 +2034,106 @@
             </section>
           </div>
 
+        </div>
+
+        <div class="view" id="view-invbuilder" hidden>
+          <div class="loading-row" id="ib-loading"><span class="spinner"></span>Loading invoice builder&hellip;</div>
+          <div class="login-msg err" id="ib-err" style="display:none; margin-bottom:16px;"></div>
+
+          <div id="ib-main" hidden>
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <div class="panel-title">Invoice builder</div>
+                    <div class="panel-sub">Pick the customer location, enter or paste the week&rsquo;s hours, and the invoice figures itself. Rates, markups and addresses come from the location&rsquo;s template.</div>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn" id="ib-edit-tpl">Edit template</button>
+                    <button type="button" class="btn-sm" id="ib-new-tpl">+ New template</button>
+                  </div>
+                </div>
+                <div class="jp-controls">
+                  <div class="crud-field" style="min-width:300px;"><label for="ib-tpl">Customer location</label><select id="ib-tpl"></select></div>
+                  <div class="crud-field"><label for="ib-ps">Payroll period start</label><input type="date" id="ib-ps"></div>
+                  <div class="crud-field"><label for="ib-pe">Payroll period end</label><input type="date" id="ib-pe"></div>
+                  <div class="crud-field"><label for="ib-date">Invoice date</label><input type="date" id="ib-date"></div>
+                  <div class="crud-field"><label for="ib-num">Invoice number</label><input type="text" id="ib-num" style="width:130px;"></div>
+                </div>
+                <div class="panel-sub" id="ib-tpl-note" style="margin-top:4px;"></div>
+              </section>
+            </div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <div class="panel-title">Hours</div>
+                    <div class="panel-sub" id="ib-grid-sub"></div>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="btn-sm" id="ib-add-row">+ Add employee</button>
+                    <button type="button" class="icon-btn" id="ib-clear">Clear hours</button>
+                  </div>
+                </div>
+                <details id="ib-paste-box" style="margin-bottom:12px;">
+                  <summary style="cursor:pointer; font-size:13px; color:var(--series-1); font-weight:600;">Paste hours from a spreadsheet or ADP</summary>
+                  <div class="panel-sub" id="ib-paste-help" style="margin:8px 0;"></div>
+                  <textarea id="ib-paste" style="width:100%; min-height:110px; font-family:monospace; font-size:12.5px; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--page); color:var(--text-primary);"></textarea>
+                  <div class="row-actions" style="margin-top:8px;"><button type="button" class="btn-sm" id="ib-paste-go">Fill the grid</button> <span id="ib-paste-status" style="margin-left:10px; font-size:13px; color:var(--text-secondary);"></span></div>
+                </details>
+                <div class="table-scroll"><table class="data-table ib-grid" id="ib-grid"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+              </section>
+            </div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head"><div>
+                  <div class="panel-title">Invoice total</div>
+                  <div class="panel-sub" id="ib-tier"></div>
+                </div></div>
+                <div class="table-scroll"><table class="data-table" id="ib-sum"><thead></thead><tbody></tbody></table></div>
+                <div class="ib-amount">Invoice amount <strong id="ib-amount">$0.00</strong></div>
+                <div class="row-actions" style="margin-top:14px; flex-wrap:wrap;">
+                  <button type="button" class="btn-primary" id="ib-save" style="width:auto;">Save draft</button>
+                  <button type="button" class="btn-sm" id="ib-pdf">Download PDF</button>
+                  <button type="button" class="btn-sm" id="ib-qb-check">Check with QuickBooks</button>
+                  <button type="button" class="btn-sm" id="ib-qb-send" disabled>Send to QuickBooks</button>
+                  <button type="button" class="btn-sm" id="ib-final">Add to Invoices list</button>
+                </div>
+                <div id="ib-status" style="margin-top:10px; font-size:13px; color:var(--text-secondary);"></div>
+              </section>
+            </div>
+
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head"><div>
+                  <div class="panel-title">Earlier invoices for this location</div>
+                  <div class="panel-sub">Open one to look at it again or download the PDF.</div>
+                </div></div>
+                <div class="table-scroll"><table class="data-table" id="ib-hist">
+                  <thead><tr><th>Invoice #</th><th>Payroll period</th><th>Invoice date</th><th class="num-col">Amount</th><th>Status</th><th>QuickBooks</th><th></th></tr></thead><tbody></tbody></table></div>
+              </section>
+            </div>
+          </div>
+
+          <div id="ib-editor" hidden>
+            <button type="button" class="btn-ghost" id="ib-ed-back" style="margin-bottom:14px;">&larr; Back to the invoice</button>
+            <div class="panel-row" style="grid-template-columns:1fr;">
+              <section class="panel">
+                <div class="panel-head"><div>
+                  <div class="panel-title" id="ib-ed-title">Template</div>
+                  <div class="panel-sub">Everything that stays the same from week to week for this location.</div>
+                </div></div>
+                <div id="ib-ed-form"></div>
+                <div class="row-actions" style="margin-top:16px;">
+                  <button type="button" class="btn-primary" id="ib-ed-save" style="width:auto;">Save template</button>
+                  <button type="button" class="btn-ghost" id="ib-ed-cancel">Cancel</button>
+                  <span id="ib-ed-status" style="margin-left:10px; font-size:13px; color:var(--text-secondary);"></span>
+                </div>
+              </section>
+            </div>
+          </div>
         </div>
 
         <div class="view" id="view-qbinv" hidden>
@@ -4723,7 +4834,7 @@ var RELIEF = (function(){
   })();
 
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "companies", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "companies", "invbuilder", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
@@ -4744,6 +4855,7 @@ var RELIEF = (function(){
     else if(sec === "finance") mountFinance();
     else if(sec === "customers") loadCustomers();
     else if(sec === "companies") scInit();
+    else if(sec === "invbuilder") ibInit();
     else if(sec === "invoices") loadInvoices();
     else if(sec === "placements") loadPlacements();
     else if(sec === "payroll" || sec === "paytools") loadPayroll();
@@ -7264,6 +7376,459 @@ var RELIEF = (function(){
     }catch(e){ scErr("sc-doc-err", (done ? done + " uploaded before this error. " : "") + scSqlMsg(e)); }
     btn.disabled = false; btn.textContent = "Upload"; scLoadDocs();
   });
+
+
+  // ====================================================================
+  // Invoice builder: weekly customer invoices (what the invoice spreadsheet's tabs do today).
+  // One template per customer location (billing company, bill-to, markups, employee roster) + one draft per week.
+  // Output: a PDF for the customer, a one-line invoice into QuickBooks (reviewed first), and a row in the Invoices list.
+  // ====================================================================
+  var IB_TIERS = {
+    united_pa:   { label: "United PA volume tier", min: 20001, lo: { reg: 0.38, ot: 0.38 }, hi: { reg: 0.37, ot: 0.30 }, group: false },
+    md_combined: { label: "Delta + Strategic (84 Lumber MD) combined volume tier", min: 28000, lo: { reg: 0.38, ot: 0.38 }, hi: { reg: 0.36, ot: 0.29 }, group: true }
+  };
+  var ib = { inited: false, tpls: [], customers: [], qboMap: [], tpl: null, d: null, hist: [], sibling: { wages: 0, names: [] }, checked: false, editing: null };
+
+  function ibN(v){ var n = (typeof jpNum === "function") ? jpNum(v) : Number(v); return n === null || n === undefined || !isFinite(n) ? 0 : n; }
+  function ibErr(id, msg){ var e = document.getElementById(id); if(!e) return; e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; }
+  function ibStatus(msg, kind){ var s = document.getElementById("ib-status"); s.style.color = kind === "err" ? "var(--critical)" : kind === "ok" ? "var(--good)" : "var(--text-secondary)"; s.textContent = msg || ""; }
+  function ibSqlMsg(e){ return /invoice_(templates|drafts)|relation|schema cache|does not exist/i.test((e && e.message) || "") ? "The invoice builder tables aren't set up yet. Run invoice_builder.sql in the Supabase SQL editor, then reload this page." : "Couldn't load: " + ((e && e.message) || "unknown error"); }
+  function ibUs(iso){ var m = String(iso || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? Number(m[2]) + "/" + Number(m[3]) + "/" + m[1].slice(2) : ""; }
+  function ibPeriod(d){ return d.period_start && d.period_end ? ibUs(d.period_start) + " - " + ibUs(d.period_end) : ""; }
+  function ibNextNumber(last){
+    var m = String(last || "").trim().match(/^(.*?)(\d+)$/);
+    if(!m) return "";
+    var next = String(Number(m[2]) + 1); while(next.length < m[2].length) next = "0" + next;
+    return m[1] + next;
+  }
+  function ibCfg(t){ return (t && t.config) || {}; }
+
+  // ---------- the arithmetic (same formulas as the spreadsheet tabs) ----------
+  function ibCalc(tpl, d, siblingWages){
+    var cfg = ibCfg(tpl), lines = d.lines || [], out = { rows: [], sums: {}, summary: [], amount: 0, wages: 0, tier: null };
+    if(tpl.layout === "peak"){
+      var mult = Number(cfg.peak_mult) || 1.3, otm = Number(cfg.ot_mult) || 1.5, net = 0, gross = 0, hours = 0;
+      lines.forEach(function(l){
+        var otRate = Math.round((ibN(l.rate) * otm + 1e-9) * 100) / 100, regNet = ibN(l.reg) * ibN(l.rate), otNet = ibN(l.ot) * otRate, auto = ibN(l.auto);   // overtime rate is rounded to the cent, as typed on the spreadsheet
+        var g = (regNet + otNet) * mult + auto;
+        out.rows.push({ regNet: regNet, otNet: otNet, auto: auto, net: regNet + otNet + auto, gross: g, otRate: otRate, op: ibN(l.rate) * mult });
+        net += regNet + otNet + auto; gross += g; hours += ibN(l.reg) + ibN(l.ot);
+      });
+      out.sums = { net: net, gross: gross, hours: hours }; out.amount = Math.round(gross * 100) / 100; out.wages = net;
+      return out;
+    }
+    var mk = Object.assign({}, cfg.markups || {}), otMult = Number(cfg.ot_mult) || 1.5, s = { reg: 0, ot: 0, vac: 0, bonus: 0, other: 0, regH: 0, otH: 0, vacH: 0, gross: 0 };
+    lines.forEach(function(l){
+      var rate = ibN(l.rate), r = ibN(l.reg) * rate, o = ibN(l.ot) * rate * otMult, v = cfg.show_vac ? ibN(l.vac) * rate : 0, b = ibN(l.bonus), x = cfg.show_other ? ibN(l.other) : 0;
+      out.rows.push({ reg: r, ot: o, vac: v, gross: r + o + v + b + x });
+      s.reg += r; s.ot += o; s.vac += v; s.bonus += b; s.other += x; s.regH += ibN(l.reg); s.otH += ibN(l.ot); s.vacH += cfg.show_vac ? ibN(l.vac) : 0; s.gross += r + o + v + b + x;
+    });
+    out.sums = s; out.wages = s.reg + s.ot;
+    var rule = cfg.tier_rule && IB_TIERS[cfg.tier_rule];
+    if(rule){
+      var total = s.reg + s.ot + (rule.group ? ibN(d.tier_extra) + (siblingWages || 0) : 0), hi = total >= rule.min, pick = hi ? rule.hi : rule.lo;
+      mk.reg = pick.reg; mk.ot = pick.ot; out.tier = { rule: rule, total: total, hi: hi };
+    }
+    var items = [["reg", "Regular", s.reg], ["ot", "Overtime", s.ot]];
+    if(cfg.show_vac) items.push(["vac", "Vacation/Holiday", s.vac]);
+    items.push(["bonus", cfg.bonus_label || "Bonus", s.bonus]);
+    if(cfg.show_other) items.push(["other", cfg.other_label || "Referral bonus / boot reimbursement", s.other]);
+    var amt = 0;
+    items.forEach(function(it){
+      var pct = Number(mk[it[0]]) || 0, m = it[2] * pct;
+      out.summary.push({ key: it[0], label: it[1], gross: it[2], pct: pct, markup: m, total: it[2] + m }); amt += it[2] + m;
+    });
+    out.amount = Math.round(amt * 100) / 100;
+    return out;
+  }
+  function ibCur(){ return ib.tpl && ib.d ? ibCalc(ib.tpl, ib.d, ib.sibling.wages) : null; }
+
+  // ---------- load ----------
+  async function ibInit(){
+    if(!isAdmin()){ ibErr("ib-err", "The invoice builder is for admins."); document.getElementById("ib-loading").hidden = true; return; }
+    if(!ib.inited){
+      ib.inited = true;
+      document.getElementById("ib-tpl").addEventListener("change", function(){ ibOpenTemplate(this.value); });
+      ["ib-ps", "ib-pe", "ib-date", "ib-num"].forEach(function(id){ document.getElementById(id).addEventListener("change", ibHeaderChanged); });
+      document.getElementById("ib-add-row").addEventListener("click", function(){ ib.d.lines.push(ibBlankLine()); ibRenderGrid(); });
+      document.getElementById("ib-clear").addEventListener("click", function(){ if(!window.confirm("Clear all hours and amounts on this invoice? The employee names and rates stay.")) return; ib.d.lines.forEach(function(l){ ["reg", "ot", "vac", "bonus", "other", "auto"].forEach(function(k){ l[k] = ""; }); }); ibRenderGrid(); });
+      document.getElementById("ib-paste-go").addEventListener("click", ibPasteGo);
+      document.getElementById("ib-save").addEventListener("click", function(){ ibSaveDraft(true); });
+      document.getElementById("ib-pdf").addEventListener("click", ibPdf);
+      document.getElementById("ib-qb-check").addEventListener("click", ibQbCheck);
+      document.getElementById("ib-qb-send").addEventListener("click", ibQbSend);
+      document.getElementById("ib-final").addEventListener("click", ibFinalize);
+      document.getElementById("ib-edit-tpl").addEventListener("click", function(){ ibEditTemplate(ib.tpl); });
+      document.getElementById("ib-new-tpl").addEventListener("click", function(){ ibEditTemplate(null); });
+      document.getElementById("ib-ed-back").addEventListener("click", ibCloseEditor);
+      document.getElementById("ib-ed-cancel").addEventListener("click", ibCloseEditor);
+      document.getElementById("ib-ed-save").addEventListener("click", ibSaveTemplate);
+    }
+    var loading = document.getElementById("ib-loading"); loading.hidden = false; ibErr("ib-err", "");
+    try{
+      var r = await Promise.all([ sb.from("invoice_templates").select("*").order("sort_order"), sb.from("customers").select("id,name,is_deleted"), sb.from("qbo_invoice_map").select("match_key,qbo_customer,terms,class,location,item,description_name") ]);
+      if(r[0].error) throw r[0].error;
+      ib.tpls = (r[0].data || []).filter(function(t){ return t.is_active !== false; });
+      ib.customers = (r[1].data || []).filter(function(c){ return !c.is_deleted; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+      ib.qboMap = r[2].data || [];
+      ibFillSelect();
+      document.getElementById("ib-main").hidden = false;
+      var keep = ib.tpl && ib.tpls.some(function(t){ return t.id === ib.tpl.id; }) ? ib.tpl.id : (ib.tpls[0] && ib.tpls[0].id);
+      if(keep){ document.getElementById("ib-tpl").value = keep; await ibOpenTemplate(keep); }
+      else ibErr("ib-err", "No templates yet. Run invoice_builder.sql in Supabase to load the ones from the spreadsheet, or add one with + New template.");
+    }catch(e){ ibErr("ib-err", ibSqlMsg(e)); }
+    finally{ loading.hidden = true; }
+  }
+  function ibFillSelect(){
+    var groups = {}, order = [];
+    ib.tpls.forEach(function(t){ var g = t.billing_company || "Other"; if(!groups[g]){ groups[g] = []; order.push(g); } groups[g].push(t); });
+    document.getElementById("ib-tpl").innerHTML = order.map(function(g){ return '<optgroup label="' + escHtml(g) + '">' + groups[g].map(function(t){ return '<option value="' + escHtml(t.id) + '">' + escHtml(t.name) + "</option>"; }).join("") + "</optgroup>"; }).join("");
+  }
+
+  function ibBlankLine(){ return ib.tpl && ib.tpl.layout === "peak" ? { name: "", reg: "", ot: "", rate: "", auto: "" } : { name: "", shift: "", job: "", reg: "", ot: "", vac: "", rate: "", bonus: "", other: "" }; }
+  function ibDefaultPeriod(){
+    var t = new Date(), iso = t.getFullYear() + "-" + pad2(t.getMonth() + 1) + "-" + pad2(t.getDate()), dow = t.getDay();
+    var end = isoAddDays(iso, -((dow + 1) % 7));     // the most recent Saturday
+    return { start: isoAddDays(end, -6), end: end, date: iso };
+  }
+  function ibNewDraft(){
+    var p = ibDefaultPeriod(), tpl = ib.tpl;
+    return { id: null, invoice_number: ibNextNumber(tpl.last_invoice), invoice_date: p.date, period_start: p.start, period_end: p.end, tier_extra: 0, status: "draft", qbo_id: null, invoices_id: null, notes: "",
+      lines: (tpl.roster || []).map(function(e){ var l = ibBlankLine(); l.name = e.name || ""; l.rate = e.rate == null ? "" : e.rate; if(e.shift) l.shift = e.shift; if(e.job) l.job = e.job; return l; }) };
+  }
+  async function ibOpenTemplate(id){
+    ib.tpl = ib.tpls.filter(function(t){ return t.id === id; })[0]; if(!ib.tpl) return;
+    ib.checked = false; ibStatus("");
+    var r = await sb.from("invoice_drafts").select("*").eq("template_id", id).order("created_at", { ascending: false });
+    ib.hist = r.error ? [] : (r.data || []);
+    var open = ib.hist.filter(function(h){ return h.status === "draft"; })[0];
+    ib.d = open ? Object.assign({}, open) : ibNewDraft();
+    if(open && ib.d.lines.length === 0) ib.d.lines = ibNewDraft().lines;
+    await ibLoadSibling();
+    ibRenderAll();
+  }
+  function ibOpenDraft(h){ ib.d = Object.assign({}, h); ib.checked = false; ibStatus(""); ibLoadSibling().then(ibRenderAll); }
+
+  async function ibLoadSibling(){
+    ib.sibling = { wages: 0, names: [] };
+    var rule = ibCfg(ib.tpl).tier_rule;
+    if(!rule || !IB_TIERS[rule].group || !ib.d.period_end) return;
+    var peers = ib.tpls.filter(function(t){ return t.id !== ib.tpl.id && ibCfg(t).tier_rule === rule; });
+    if(!peers.length) return;
+    var r = await sb.from("invoice_drafts").select("template_id,totals,period_end").eq("period_end", ib.d.period_end).in("template_id", peers.map(function(t){ return t.id; }));
+    (r.data || []).forEach(function(x){ ib.sibling.wages += Number(x.totals && x.totals.wages) || 0; var t = peers.filter(function(p){ return p.id === x.template_id; })[0]; if(t) ib.sibling.names.push(t.name); });
+  }
+
+  // ---------- rendering ----------
+  function ibRenderAll(){
+    var d = ib.d, tpl = ib.tpl;
+    document.getElementById("ib-ps").value = d.period_start || ""; document.getElementById("ib-pe").value = d.period_end || "";
+    document.getElementById("ib-date").value = d.invoice_date || ""; document.getElementById("ib-num").value = d.invoice_number || "";
+    var notes = [];
+    if(tpl.notes) notes.push(tpl.notes);
+    if(!tpl.qbo_match_key) notes.push("No QuickBooks customer is chosen for this location yet (Edit template) — the Send to QuickBooks button needs one.");
+    if(!tpl.customer_id) notes.push("No site customer is linked yet (Edit template) — adding to the Invoices list needs one.");
+    document.getElementById("ib-tpl-note").textContent = notes.join(" ");
+    var peak = tpl.layout === "peak", cfg = ibCfg(tpl);
+    document.getElementById("ib-paste-help").textContent = peak
+      ? "One row per employee: name, regular hours, overtime hours (tab- or comma-separated). Names match the employees below; new names are added in yellow with no rate."
+      : "One row per employee: name, regular hours, overtime hours" + (cfg.show_vac ? ", " + (cfg.vac_label || "vacation/holiday hours") : "") + ", then an optional bonus. Names match the employees below; new names are added in yellow with no rate.";
+    ibRenderGrid(); ibRenderHist();
+  }
+  function ibCell(r, k, v, cls, ph){ return '<td><input type="text" inputmode="decimal" class="' + (cls || "ib-sm") + '" data-r="' + r + '" data-k="' + k + '" value="' + escHtml(v == null ? "" : v) + '"' + (ph ? ' placeholder="' + ph + '"' : "") + "></td>"; }
+  function ibRenderGrid(){
+    var tpl = ib.tpl, cfg = ibCfg(tpl), lines = ib.d.lines, head = document.querySelector("#ib-grid thead"), body = document.querySelector("#ib-grid tbody");
+    var peak = tpl.layout === "peak";
+    if(peak){
+      head.innerHTML = '<tr><th>Employee</th><th>Reg hours</th><th>OT hours</th><th>Rate</th><th>Auto / flat $</th><th class="num-col">Net total</th><th class="num-col">Gross total</th><th></th></tr>';
+    }else{
+      head.innerHTML = '<tr><th>Employee</th><th>Shift</th><th>Job code</th><th>Reg hours</th><th>OT hours</th>' + (cfg.show_vac ? "<th>" + escHtml(cfg.vac_label || "Vac/Hol hours") + "</th>" : "") + "<th>Reg rate</th>" +
+        '<th class="num-col">Reg wages</th><th class="num-col">OT wages</th>' + (cfg.show_vac ? '<th class="num-col">Vac/Hol wages</th>' : "") + "<th>" + escHtml(cfg.bonus_label || "Bonus") + "</th>" + (cfg.show_other ? "<th>" + escHtml(cfg.other_label || "Other") + "</th>" : "") + '<th class="num-col">Gross pay</th><th></th></tr>';
+    }
+    body.innerHTML = lines.map(function(l, i){
+      var tr = '<tr data-r="' + i + '"' + (l._new ? ' class="ib-new"' : "") + '><td><input type="text" class="ib-name" data-r="' + i + '" data-k="name" value="' + escHtml(l.name || "") + '"></td>';
+      if(peak) tr += ibCell(i, "reg", l.reg) + ibCell(i, "ot", l.ot) + ibCell(i, "rate", l.rate) + ibCell(i, "auto", l.auto) + '<td class="num-col num" data-c="net"></td><td class="num-col num" data-c="gross"></td>';
+      else tr += ibCell(i, "shift", l.shift) + ibCell(i, "job", l.job) + ibCell(i, "reg", l.reg) + ibCell(i, "ot", l.ot) + (cfg.show_vac ? ibCell(i, "vac", l.vac) : "") + ibCell(i, "rate", l.rate) +
+        '<td class="num-col num" data-c="reg"></td><td class="num-col num" data-c="ot"></td>' + (cfg.show_vac ? '<td class="num-col num" data-c="vac"></td>' : "") + ibCell(i, "bonus", l.bonus) + (cfg.show_other ? ibCell(i, "other", l.other) : "") + '<td class="num-col num" data-c="gross"></td>';
+      return tr + '<td><button type="button" class="icon-btn danger" data-del="' + i + '">&times;</button></td></tr>';
+    }).join("");
+    document.getElementById("ib-grid-sub").textContent = lines.length + " employee(s). Hours, bonuses and rates are editable; wages and totals calculate on their own.";
+    ibRecalc();
+  }
+  document.querySelector("#ib-grid tbody").addEventListener("input", function(ev){
+    var el = ev.target; if(!el.getAttribute("data-k")) return;
+    var l = ib.d.lines[Number(el.getAttribute("data-r"))]; if(!l) return;
+    l[el.getAttribute("data-k")] = el.value; l._new = false; ib.checked = false; ibRecalc();
+  });
+  document.querySelector("#ib-grid tbody").addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-del]") : null; if(!b) return;
+    ib.d.lines.splice(Number(b.getAttribute("data-del")), 1); ibRenderGrid();
+  });
+  function ibHeaderChanged(){
+    var d = ib.d; d.period_start = document.getElementById("ib-ps").value || null; d.period_end = document.getElementById("ib-pe").value || null;
+    d.invoice_date = document.getElementById("ib-date").value || null; d.invoice_number = document.getElementById("ib-num").value.trim(); ib.checked = false;
+    ibLoadSibling().then(ibRecalc);
+  }
+  function ibMoney(n){ return fmtUSD(Math.round(n * 100) / 100); }
+  function ibRecalc(){
+    var tpl = ib.tpl, c = ibCur(); if(!c) return;
+    var peak = tpl.layout === "peak", cfg = ibCfg(tpl), rows = document.querySelectorAll("#ib-grid tbody tr");
+    Array.prototype.forEach.call(rows, function(tr, i){
+      var r = c.rows[i]; if(!r) return;
+      function put(k, v){ var td = tr.querySelector('[data-c="' + k + '"]'); if(td) td.textContent = v ? ibMoney(v) : "—"; }
+      if(peak){ put("net", r.net); put("gross", r.gross); } else { put("reg", r.reg); put("ot", r.ot); put("vac", r.vac); put("gross", r.gross); }
+    });
+    var foot = document.querySelector("#ib-grid tfoot"), s = c.sums, ncols;
+    if(peak){ foot.innerHTML = '<tr><td class="strong">Total</td><td colspan="3" class="num">' + (Math.round(s.hours * 100) / 100) + ' hours</td><td></td><td class="num-col num strong">' + ibMoney(s.net) + '</td><td class="num-col num strong">' + ibMoney(s.gross) + "</td><td></td></tr>"; }
+    else{
+      foot.innerHTML = '<tr><td class="strong">Total gross pay</td><td></td><td></td><td class="num strong">' + (Math.round(s.regH * 100) / 100) + '</td><td class="num strong">' + (Math.round(s.otH * 100) / 100) + "</td>" + (cfg.show_vac ? '<td class="num strong">' + (Math.round(s.vacH * 100) / 100) + "</td>" : "") + "<td></td>" +
+        '<td class="num-col num strong">' + ibMoney(s.reg) + '</td><td class="num-col num strong">' + ibMoney(s.ot) + "</td>" + (cfg.show_vac ? '<td class="num-col num strong">' + ibMoney(s.vac) + "</td>" : "") + '<td class="num strong">' + ibMoney(s.bonus) + "</td>" + (cfg.show_other ? '<td class="num strong">' + ibMoney(s.other) + "</td>" : "") + '<td class="num-col num strong">' + ibMoney(s.gross) + "</td><td></td></tr>";
+    }
+    var sh = document.querySelector("#ib-sum thead"), sb2 = document.querySelector("#ib-sum tbody");
+    if(peak){
+      sh.innerHTML = "<tr><th>Item</th><th class=\"num-col\">Amount</th></tr>";
+      sb2.innerHTML = "<tr><td>Net total (hours × rate)</td><td class=\"num-col num\">" + ibMoney(s.net) + "</td></tr><tr><td>Overhead &amp; profit (rate × " + (Number(cfg.peak_mult) || 1.3) + ", flat amounts at cost)</td><td class=\"num-col num\">" + ibMoney(s.gross - s.net) + "</td></tr><tr><td class=\"strong\">Gross total</td><td class=\"num-col num strong\">" + ibMoney(s.gross) + "</td></tr>";
+    }else{
+      sh.innerHTML = '<tr><th>Wage type</th><th class="num-col">Gross wages</th><th class="num-col">Markup %</th><th class="num-col">Markup $</th><th class="num-col">Total</th></tr>';
+      sb2.innerHTML = c.summary.map(function(x){ return "<tr><td>" + escHtml(x.label) + '</td><td class="num-col num">' + ibMoney(x.gross) + '</td><td class="num-col num">' + (Math.round(x.pct * 10000) / 100) + '%</td><td class="num-col num">' + ibMoney(x.markup) + '</td><td class="num-col num">' + ibMoney(x.total) + "</td></tr>"; }).join("") +
+        '<tr><td class="strong">Totals</td><td class="num-col num strong">' + ibMoney(c.summary.reduce(function(a, x){ return a + x.gross; }, 0)) + '</td><td></td><td class="num-col num strong">' + ibMoney(c.summary.reduce(function(a, x){ return a + x.markup; }, 0)) + '</td><td class="num-col num strong">' + ibMoney(c.amount) + "</td></tr>";
+    }
+    document.getElementById("ib-amount").textContent = ibMoney(c.amount);
+    var tn = document.getElementById("ib-tier");
+    if(c.tier){
+      var rule = c.tier.rule, g = rule.group;
+      var pick = c.tier.hi ? rule.hi : rule.lo;
+      tn.innerHTML = escHtml(rule.label) + ": wages " + ibMoney(c.tier.total) + (g ? " (this invoice " + ibMoney(c.wages) + (ib.sibling.wages ? " + " + escHtml(ib.sibling.names.join(", ")) + " " + ibMoney(ib.sibling.wages) : "") + ")" : "") +
+        " are " + (c.tier.hi ? "at or above" : "below") + " " + ibMoney(rule.min) + ", so regular is " + (Math.round(pick.reg * 10000) / 100) + "% and overtime " + (Math.round(pick.ot * 10000) / 100) + "%." +
+        (g ? ' Other invoice in the group not saved yet? Add its wages: <input type="text" id="ib-tier-extra" value="' + escHtml(ib.d.tier_extra || "") + '" style="width:110px; padding:4px 6px; border:1px solid var(--border); border-radius:6px; font-size:13px;">' : "");
+      var te = document.getElementById("ib-tier-extra");
+      if(te) te.addEventListener("input", function(){ ib.d.tier_extra = ibN(te.value); ibRecalcNoTier(); });
+    }else tn.textContent = "";
+    document.getElementById("ib-qb-send").disabled = !ib.checked;
+  }
+  function ibRecalcNoTier(){ var keep = document.getElementById("ib-tier-extra"), pos = keep ? keep.selectionStart : 0; ibRecalc(); var te = document.getElementById("ib-tier-extra"); if(te){ te.focus(); try{ te.setSelectionRange(pos, pos); }catch(e){} } }
+
+  // ---------- paste hours ----------
+  function ibNormName(s){ return String(s || "").toLowerCase().replace(/[^a-z ,]/g, " ").replace(/\s+/g, " ").trim(); }
+  function ibNameKeys(s){
+    var n = ibNormName(s), keys = [n.replace(/,/g, "")];
+    if(n.indexOf(",") >= 0){ var p = n.split(","); keys.push((p[1] || "").trim() + " " + p[0].trim()); }
+    return keys.map(function(k){ return k.replace(/\s+/g, " ").trim(); });
+  }
+  function ibPasteGo(){
+    var txt = document.getElementById("ib-paste").value, st = document.getElementById("ib-paste-status"), tpl = ib.tpl, cfg = ibCfg(tpl), peak = tpl.layout === "peak";
+    var rows = txt.split(/\r?\n/).map(function(r){ return r.indexOf("\t") >= 0 ? r.split("\t") : r.split(","); }).filter(function(r){ return r.length > 1 && String(r[0]).trim(); });
+    var map = {}; ib.d.lines.forEach(function(l, i){ ibNameKeys(l.name).forEach(function(k){ if(k) map[k] = i; }); });
+    var filled = 0, added = [];
+    rows.forEach(function(r){
+      var name = String(r[0]).trim(), nums = r.slice(1).map(function(x){ return String(x).trim(); });
+      if(/^(employee|name|total)/i.test(name) && !nums.some(function(x){ return /^\d/.test(x); })) return;
+      if(nums.every(function(x){ return !/\d/.test(x); })) return;
+      var idx; ibNameKeys(name).forEach(function(k){ if(idx === undefined && map[k] !== undefined) idx = map[k]; });
+      var l;
+      if(idx === undefined){ l = ibBlankLine(); l.name = name; l._new = true; ib.d.lines.push(l); idx = ib.d.lines.length - 1; ibNameKeys(name).forEach(function(k){ map[k] = idx; }); added.push(name); }
+      else l = ib.d.lines[idx];
+      l.reg = nums[0] || ""; l.ot = nums[1] || "";
+      if(!peak){ var j = 2; if(cfg.show_vac){ l.vac = nums[j] || ""; j++; } if(nums[j]) l.bonus = nums[j]; }
+      filled++;
+    });
+    st.style.color = filled ? "var(--good)" : "var(--critical)";
+    st.textContent = filled ? "Filled " + filled + " employee(s)" + (added.length ? "; " + added.length + " new (no rate yet): " + added.slice(0, 6).join(", ") + (added.length > 6 ? "…" : "") : "") + "." : "Nothing usable found. Each row needs a name followed by hours.";
+    ib.checked = false; ibRenderGrid();
+  }
+
+  // ---------- save / history ----------
+  function ibCleanLines(){ return ib.d.lines.map(function(l){ var o = {}; Object.keys(l).forEach(function(k){ if(k !== "_new") o[k] = l[k]; }); return o; }); }
+  async function ibSaveDraft(show){
+    var d = ib.d, c = ibCur(); ibHeaderRead();
+    if(!d.id) d.id = genId("ibd");
+    var row = { id: d.id, template_id: ib.tpl.id, invoice_number: d.invoice_number || null, invoice_date: d.invoice_date || null, period_start: d.period_start || null, period_end: d.period_end || null,
+      lines: ibCleanLines(), totals: { amount: c.amount, wages: Math.round(c.wages * 100) / 100, hours: c.sums.hours || (c.sums.regH + c.sums.otH) || 0 }, tier_extra: ibN(d.tier_extra), status: d.status || "draft", qbo_id: d.qbo_id || null, invoices_id: d.invoices_id || null, notes: d.notes || null };
+    var r = await sb.from("invoice_drafts").upsert(row, { onConflict: "id" });
+    if(r.error){ ibStatus(ibSqlMsg(r.error), "err"); return false; }
+    var h = await sb.from("invoice_drafts").select("*").eq("template_id", ib.tpl.id).order("created_at", { ascending: false }); ib.hist = h.data || ib.hist;
+    ibRenderHist(); if(show) ibStatus("Saved " + (d.invoice_number ? "invoice " + d.invoice_number : "draft") + ".", "ok");
+    return true;
+  }
+  function ibHeaderRead(){ var d = ib.d; d.period_start = document.getElementById("ib-ps").value || null; d.period_end = document.getElementById("ib-pe").value || null; d.invoice_date = document.getElementById("ib-date").value || null; d.invoice_number = document.getElementById("ib-num").value.trim(); }
+  function ibRenderHist(){
+    var body = document.querySelector("#ib-hist tbody");
+    body.innerHTML = ib.hist.map(function(h){
+      return "<tr><td class=\"strong\">" + escHtml(h.invoice_number || "(none)") + "</td><td>" + escHtml(ibPeriod(h) || "—") + "</td><td>" + escHtml(h.invoice_date ? fmtDate(h.invoice_date) : "—") + '</td><td class="num-col num">' + fmtUSD(h.totals && h.totals.amount) + "</td><td>" +
+        (h.status === "final" ? '<span class="badge st-active">Final</span>' : '<span class="badge st-inactive">Draft</span>') + "</td><td>" + (h.qbo_id ? "Sent (id " + escHtml(h.qbo_id) + ")" : "—") + '</td><td><button type="button" class="icon-btn" data-open="' + escHtml(h.id) + '">Open</button>' +
+        (h.status === "draft" ? ' <button type="button" class="icon-btn danger" data-rm="' + escHtml(h.id) + '">Delete</button>' : "") + "</td></tr>";
+    }).join("") || '<tr><td colspan="7" class="empty-cell">Nothing yet for this location.</td></tr>';
+  }
+  document.getElementById("ib-hist").addEventListener("click", async function(ev){
+    var o = ev.target.closest ? ev.target.closest("[data-open]") : null, rm = ev.target.closest ? ev.target.closest("[data-rm]") : null;
+    if(o){ var h = ib.hist.filter(function(x){ return x.id === o.getAttribute("data-open"); })[0]; if(h) ibOpenDraft(h); }
+    if(rm && window.confirm("Delete this draft?")){
+      var r = await sb.from("invoice_drafts").delete().eq("id", rm.getAttribute("data-rm"));
+      if(r.error){ ibStatus("Couldn't delete: " + r.error.message, "err"); return; }
+      if(ib.d && ib.d.id === rm.getAttribute("data-rm")) ib.d = ibNewDraft();
+      ibOpenTemplate(ib.tpl.id);
+    }
+  });
+
+  // ---------- add to the Invoices list ----------
+  async function ibFinalize(){
+    ibHeaderRead(); var d = ib.d, c = ibCur(), tpl = ib.tpl;
+    if(!d.invoice_number){ ibStatus("Enter the invoice number first.", "err"); return; }
+    if(!tpl.customer_id){ ibStatus("Link this location to a customer first (Edit template, Site customer).", "err"); return; }
+    if(!(c.amount > 0)){ ibStatus("The invoice amount is $0.00.", "err"); return; }
+    var mk = (c.summary.filter(function(x){ return x.key === "reg"; })[0] || {}).pct, ot = (c.summary.filter(function(x){ return x.key === "ot"; })[0] || {}).pct, vac = (c.summary.filter(function(x){ return x.key === "vac" || x.key === "bonus"; })[0] || {}).pct;
+    d.status = "final"; if(!(await ibSaveDraft(false))){ d.status = "draft"; return; }
+    var row = { id: "ibd-" + d.id, invoice_number: d.invoice_number, customer_id: tpl.customer_id, issued_as: tpl.billing_company || null, invoice_date: d.invoice_date, period_ending: d.period_end, invoice_amount: c.amount,
+      regular_markup_pct: tpl.layout === "peak" ? null : (mk == null ? null : Math.round(mk * 10000) / 100), ot_markup_pct: tpl.layout === "peak" ? null : (ot == null ? null : Math.round(ot * 10000) / 100), pass_through_markup_pct: tpl.layout === "peak" || vac == null ? null : Math.round(vac * 10000) / 100,
+      notes: "Built in the invoice builder (" + tpl.name + "), payroll period " + ibPeriod(d) };
+    var r = await sb.from("invoices").upsert(row, { onConflict: "id" });
+    if(r.error){ d.status = "draft"; await ibSaveDraft(false); ibStatus("Couldn't add it to the Invoices list: " + r.error.message, "err"); return; }
+    d.invoices_id = row.id; await ibSaveDraft(false);
+    await sb.from("invoice_templates").update({ last_invoice: d.invoice_number }).eq("id", tpl.id); tpl.last_invoice = d.invoice_number;
+    if(typeof loadedInvoices !== "undefined") loadedInvoices = false;
+    ibStatus("Invoice " + d.invoice_number + " (" + ibMoney(c.amount) + ") is in the Invoices list.", "ok");
+  }
+
+  // ---------- QuickBooks (checked first, then sent: same call the Invoices to QuickBooks tab uses) ----------
+  function ibQbPayload(){
+    var tpl = ib.tpl, d = ib.d, c = ibCur(), m = ib.qboMap.filter(function(x){ return x.match_key === tpl.qbo_match_key; })[0];
+    if(!tpl.qbo_match_key || !m) throw new Error("Choose this location's QuickBooks customer first (Edit template, QuickBooks customer).");
+    if(!d.invoice_number) throw new Error("Enter the invoice number first.");
+    if(!d.invoice_date) throw new Error("Enter the invoice date first.");
+    if(!(c.amount > 0)) throw new Error("The invoice amount is $0.00.");
+    return { doc_number: d.invoice_number, customer: String(m.qbo_customer || "").trim(), txn_date: d.invoice_date, due_date: qbiDue(d.invoice_date, m.terms), terms: String(m.terms || "").trim(), class: String(m.class || "").trim(), location: m.location || "", item: String(m.item || "").trim(),
+      description: (m.description_name || tpl.name) + " - payroll period " + qbUsDate(d.period_start || d.invoice_date) + " - " + qbUsDate(d.period_end || d.invoice_date), amount: c.amount, source_file: "Invoice builder" };
+  }
+  async function ibQbCheck(){
+    var btn = document.getElementById("ib-qb-check"); ibHeaderRead();
+    try{
+      var p = ibQbPayload(); btn.disabled = true; ibStatus("Checking with QuickBooks…");
+      var r = await qbiCall("validate", { invoices: [p] }), x = (r.results || [])[0] || {};
+      if(x.ok){ ib.checked = true; document.getElementById("ib-qb-send").disabled = false; ibStatus("QuickBooks is ready for invoice " + p.doc_number + " (" + ibMoney(p.amount) + ") to " + p.customer + (x.note ? " — " + x.note : "") + ". Review it, then press Send to QuickBooks.", "ok"); }
+      else{ ib.checked = false; document.getElementById("ib-qb-send").disabled = true; ibStatus(x.error || "QuickBooks didn't accept it.", "err"); }
+    }catch(e){ ibStatus(e.message, "err"); }
+    btn.disabled = false;
+  }
+  async function ibQbSend(){
+    var btn = document.getElementById("ib-qb-send"); ibHeaderRead();
+    try{
+      var p = ibQbPayload();
+      if(!window.confirm("Send invoice " + p.doc_number + " for " + ibMoney(p.amount) + " to " + p.customer + " in QuickBooks?")) return;
+      btn.disabled = true; ibStatus("Sending to QuickBooks…");
+      var r = await qbiCall("send", { invoices: [p] }), x = (r.results || [])[0] || {};
+      if(x.ok && x.status === "created"){ ib.d.qbo_id = x.qbo_id || "sent"; ib.checked = false; await ibSaveDraft(false); ibStatus("Created in QuickBooks (id " + x.qbo_id + ")" + (x.note ? " — " + x.note : "") + (x.warning ? " — " + x.warning : "") + ".", "ok"); }
+      else ibStatus(x.error || "QuickBooks didn't create it.", "err");
+    }catch(e){ ibStatus(e.message, "err"); }
+    btn.disabled = !ib.checked;
+  }
+
+  // ---------- PDF ----------
+  function ibLoadScript(url){ return new Promise(function(res, rej){ var s = document.createElement("script"); s.src = url; s.onload = res; s.onerror = function(){ rej(new Error("Couldn't load the PDF library. Check your connection and try again.")); }; document.head.appendChild(s); }); }
+  async function ibPdf(){
+    ibHeaderRead(); var tpl = ib.tpl, d = ib.d, c = ibCur(), cfg = ibCfg(tpl), peak = tpl.layout === "peak", btn = document.getElementById("ib-pdf");
+    try{
+      btn.disabled = true;
+      if(!window.jspdf) await ibLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+      if(!(window.jspdf && window.jspdf.jsPDF.API.autoTable)) await ibLoadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+      var doc = new window.jspdf.jsPDF({ orientation: peak ? "portrait" : "landscape", unit: "pt", format: "letter" }), W = doc.internal.pageSize.getWidth(), M = 36, y = M;
+      var money = function(n){ return (Math.round(n * 100) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }); }, remit = tpl.remit_to || [];
+      doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(tpl.billing_company || remit[0] || "", M, y + 10);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); remit.slice(1).forEach(function(l, i){ doc.text(l, M, y + 26 + i * 13); });
+      var rx = W - M - 190; doc.setFont("helvetica", "bold");
+      [["Invoice Date", d.invoice_date ? ibUs(d.invoice_date) : ""], ["Invoice Number", d.invoice_number || ""], [peak ? "" : "Payroll Period", peak ? "DUE UPON RECEIPT" : ibPeriod(d)]].forEach(function(p, i){
+        if(p[0]){ doc.setFont("helvetica", "bold"); doc.text(p[0], rx, y + 10 + i * 14); doc.setFont("helvetica", "normal"); doc.text(String(p[1]), W - M, y + 10 + i * 14, { align: "right" }); }
+        else{ doc.setFont("helvetica", "bold"); doc.text(String(p[1]), W - M, y + 10 + i * 14, { align: "right" }); }
+      });
+      y += 78; doc.setFont("helvetica", "bold"); doc.text("Bill to:", M, y); doc.text("Remit to:", W / 2 + 30, y); doc.setFont("helvetica", "normal");
+      (tpl.bill_to || []).forEach(function(l, i){ doc.text(l, M, y + 14 + i * 13); }); (remit.length ? remit : [tpl.billing_company]).forEach(function(l, i){ doc.text(l || "", W / 2 + 30, y + 14 + i * 13); });
+      y += 14 + Math.max((tpl.bill_to || []).length, remit.length || 1) * 13 + 14;
+      var hs = { fillColor: [15, 36, 62], textColor: 255, fontSize: 8, halign: "center" }, bs = { fontSize: 8, cellPadding: 2.5 }, f = function(n){ return n ? money(n) : ""; }, g = function(n){ return n ? String(Math.round(n * 100) / 100) : ""; };
+      var live = d.lines.map(function(l, i){ return { l: l, r: c.rows[i] }; }).filter(function(x){ return String(x.l.name || "").trim() && (peak ? (ibN(x.l.reg) || ibN(x.l.ot) || ibN(x.l.auto)) : (ibN(x.l.reg) || ibN(x.l.ot) || ibN(x.l.vac) || ibN(x.l.bonus) || ibN(x.l.other))); });
+      if(peak){
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Payroll " + (d.period_start ? ibUs(d.period_start) : "") + " thru " + (d.period_end ? ibUs(d.period_end) : ""), M, y); y += 8;
+        var body = [];
+        live.forEach(function(x){
+          var first = true, mult = Number(cfg.peak_mult) || 1.3, otm = Number(cfg.ot_mult) || 1.5;
+          function add(pay, hrs, rate, op, net, gross){ body.push([first ? x.l.name : "", pay, hrs === "" ? "" : g(hrs), rate === "" ? "" : money(rate), op === "" ? "" : money(op), money(net), money(gross)]); first = false; }
+          if(ibN(x.l.reg)) add("Reg", ibN(x.l.reg), ibN(x.l.rate), ibN(x.l.rate) * mult, x.r.regNet, x.r.regNet * mult);
+          if(ibN(x.l.ot)) add("OT", ibN(x.l.ot), x.r.otRate, x.r.otRate * mult, x.r.otNet, x.r.otNet * mult);
+          if(ibN(x.l.auto)) add("Auto", "", "", "", x.r.auto, x.r.auto);
+        });
+        body.push([{ content: "TOTAL INVOICE AMOUNT", styles: { fontStyle: "bold" } }, "", { content: g(c.sums.hours), styles: { fontStyle: "bold" } }, "", "", { content: money(c.sums.net), styles: { fontStyle: "bold", halign: "right" } }, { content: money(c.sums.gross), styles: { fontStyle: "bold", halign: "right" } }]);
+        doc.autoTable({ startY: y, margin: { left: M, right: M }, head: [["Employee", "Pay", "Hours", "Rate", "Overhead & Profit", "Net Total", "Gross Total"]], body: body, styles: bs, headStyles: hs, columnStyles: { 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" }, 6: { halign: "right" } } });
+      }else{
+        var head = ["Employee", "Shift", "Job Code", "Reg Hours", "OT Hours"].concat(cfg.show_vac ? [cfg.vac_label || "Vac/Hol Hours"] : [], ["Reg Rate", "Reg Wages", "OT Wages"], cfg.show_vac ? ["Vac/Hol Wages"] : [], [cfg.bonus_label || "Bonus"], cfg.show_other ? [cfg.other_label || "Other"] : [], ["Gross Pay"]);
+        var rows = live.map(function(x){ return [x.l.name, x.l.shift || "", x.l.job || "", g(ibN(x.l.reg)), g(ibN(x.l.ot))].concat(cfg.show_vac ? [g(ibN(x.l.vac))] : [], [ibN(x.l.rate) ? money(ibN(x.l.rate)) : "", f(x.r.reg), f(x.r.ot)], cfg.show_vac ? [f(x.r.vac)] : [], [f(ibN(x.l.bonus))], cfg.show_other ? [f(ibN(x.l.other))] : [], [money(x.r.gross)]); });
+        var s = c.sums, tot = ["TOTAL GROSS PAY", "", "", g(s.regH), g(s.otH)].concat(cfg.show_vac ? [g(s.vacH)] : [], ["", money(s.reg), money(s.ot)], cfg.show_vac ? [money(s.vac)] : [], [money(s.bonus)], cfg.show_other ? [money(s.other)] : [], [money(s.gross)]).map(function(t){ return { content: t, styles: { fontStyle: "bold" } }; });
+        rows.push(tot);
+        var cs = {}; for(var k = 3; k < head.length; k++) cs[k] = { halign: "right" };
+        doc.autoTable({ startY: y, margin: { left: M, right: M }, head: [head], body: rows, styles: bs, headStyles: hs, columnStyles: cs });
+        y = doc.lastAutoTable.finalY + 18;
+        doc.autoTable({ startY: y, margin: { left: M, right: W - M - 400 }, head: [["Wage Type", "Gross Wages", "Markup %", "Markup $", "Total"]], styles: { fontSize: 9, cellPadding: 3 }, headStyles: hs,
+          body: c.summary.map(function(x){ return [x.label, money(x.gross), (Math.round(x.pct * 10000) / 100) + "%", money(x.markup), money(x.total)]; }).concat([[{ content: "Totals", styles: { fontStyle: "bold" } }, { content: money(c.summary.reduce(function(a, x){ return a + x.gross; }, 0)), styles: { fontStyle: "bold" } }, "", { content: money(c.summary.reduce(function(a, x){ return a + x.markup; }, 0)), styles: { fontStyle: "bold" } }, { content: money(c.amount), styles: { fontStyle: "bold" } }]]),
+          columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } } });
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("INVOICE AMOUNT", W - M - 260, doc.lastAutoTable.finalY + 8, { align: "left" }); doc.text(money(c.amount), W - M, doc.lastAutoTable.finalY + 8, { align: "right" });
+        doc.setFont("helvetica", "normal");
+      }
+      if(peak){ var yy = doc.lastAutoTable.finalY + 26; doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("DUE UPON RECEIPT", M, yy); }
+      var fname = (tpl.name + " invoice " + (d.invoice_number || "draft")).replace(/[^A-Za-z0-9 ._()&-]+/g, "").replace(/\s+/g, " ").trim() + ".pdf";
+      doc.save(fname); ibStatus("Downloaded " + fname + ".", "ok");
+    }catch(e){ ibStatus(e.message || "Couldn't make the PDF.", "err"); }
+    btn.disabled = false;
+  }
+
+  // ---------- template editor ----------
+  function ibLines(s){ return String(s || "").split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean); }
+  function ibEditTemplate(t){
+    ib.editing = t ? t.id : "new";
+    var cfg = ibCfg(t), mk = cfg.markups || {}, isNew = !t, peak = t ? t.layout === "peak" : false;
+    document.getElementById("ib-ed-title").textContent = isNew ? "New template" : t.name;
+    var rosterTxt = ((t && t.roster) || []).map(function(e){ return [e.name, e.rate == null ? "" : e.rate].concat(peak ? [] : [e.shift || "", e.job || ""]).join(", ").replace(/(, )+$/, ""); }).join("\n");
+    function inp(id, label, val, cls, type){ return '<div class="crud-field ' + (cls || "") + '"><label for="' + id + '">' + label + '</label><input type="' + (type || "text") + '" id="' + id + '" value="' + escHtml(val == null ? "" : val) + '"></div>'; }
+    function pct(v){ return v == null ? "" : Math.round(v * 10000) / 100; }
+    function chk(id, label, on){ return '<div class="crud-field"><label><input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + ' style="width:auto; margin-right:6px;">' + label + "</label></div>"; }
+    var custOpts = '<option value="">(none)</option>' + ib.customers.map(function(c){ return '<option value="' + escHtml(c.id) + '"' + (t && t.customer_id === c.id ? " selected" : "") + ">" + escHtml(c.name) + "</option>"; }).join("");
+    var qOpts = '<option value="">(none)</option>' + ib.qboMap.map(function(m){ return '<option value="' + escHtml(m.match_key) + '"' + (t && t.qbo_match_key === m.match_key ? " selected" : "") + ">" + escHtml((m.qbo_customer || m.match_key) + (m.class ? " · " + m.class : "")) + "</option>"; }).join("");
+    var tierOpts = '<option value="">None</option>' + Object.keys(IB_TIERS).map(function(k){ return '<option value="' + k + '"' + (cfg.tier_rule === k ? " selected" : "") + ">" + escHtml(IB_TIERS[k].label) + "</option>"; }).join("");
+    document.getElementById("ib-ed-form").innerHTML = '<div class="ib-ed-grid">' + inp("ibe-name", "Template name (location)", t && t.name) + inp("ibe-bc", "Billing company", t && t.billing_company) +
+      '<div class="crud-field"><label for="ibe-layout">Layout</label><select id="ibe-layout"' + (isNew ? "" : " disabled") + '><option value="standard"' + (peak ? "" : " selected") + '>Standard (hours × rate, then markup %)</option><option value="peak"' + (peak ? " selected" : "") + ">Peak (rate × overhead &amp; profit)</option></select></div>" +
+      '<div class="crud-field full"><label for="ibe-bill">Bill to (one line each)</label><textarea id="ibe-bill">' + escHtml(((t && t.bill_to) || []).join("\n")) + '</textarea></div><div class="crud-field full"><label for="ibe-remit">Remit to / company address (company name first, then address lines)</label><textarea id="ibe-remit">' + escHtml(((t && t.remit_to) || []).join("\n")) + "</textarea></div>" +
+      '<div class="crud-field"><label for="ibe-cust">Site customer (for the Invoices list)</label><select id="ibe-cust">' + custOpts + '</select></div><div class="crud-field"><label for="ibe-qbo">QuickBooks customer (for Send to QuickBooks)</label><select id="ibe-qbo">' + qOpts + "</select></div>" + inp("ibe-last", "Last invoice number used", t && t.last_invoice) +
+      '<div class="full"><div class="sc-h">Pricing</div></div>' + inp("ibe-mreg", "Regular markup %", pct(mk.reg), "", "number") + inp("ibe-mot", "Overtime markup %", pct(mk.ot), "", "number") + inp("ibe-mvac", "Vacation/holiday markup %", pct(mk.vac), "", "number") + inp("ibe-mbonus", "Bonus markup %", pct(mk.bonus), "", "number") + inp("ibe-mother", "Referral/boot markup %", pct(mk.other), "", "number") +
+      inp("ibe-otm", "Overtime multiplier", cfg.ot_mult || 1.5, "", "number") + inp("ibe-pm", "Peak overhead &amp; profit multiplier", cfg.peak_mult || 1.3, "", "number") + '<div class="crud-field"><label for="ibe-tier">Volume tier rule</label><select id="ibe-tier">' + tierOpts + "</select></div>" +
+      '<div class="full"><div class="sc-h">Columns</div></div>' + chk("ibe-showvac", "Show a vacation/holiday hours column", cfg.show_vac) + inp("ibe-vaclabel", "Vacation column heading", cfg.vac_label || "Vac/Hol Hours") + inp("ibe-bonuslabel", "Bonus column heading", cfg.bonus_label || "Bonus") + chk("ibe-showother", "Show a referral / boot reimbursement column", cfg.show_other) + inp("ibe-otherlabel", "That column's heading", cfg.other_label || "boot reimb/ref fee") +
+      '<div class="crud-field full"><label for="ibe-roster">Employees, one per line: name, rate' + (peak ? "" : ", shift, job code") + ' (they are filled in on every new invoice)</label><textarea id="ibe-roster" style="min-height:150px;">' + escHtml(rosterTxt) + '</textarea></div><div class="crud-field full"><label for="ibe-notes">Notes</label><textarea id="ibe-notes">' + escHtml((t && t.notes) || "") + "</textarea></div></div>" +
+      (isNew ? "" : chk("ibe-active", "This template is in use", t.is_active !== false));
+    document.getElementById("ib-ed-status").textContent = "";
+    document.getElementById("ib-main").hidden = true; document.getElementById("ib-editor").hidden = false; window.scrollTo(0, 0);
+  }
+  function ibCloseEditor(){ document.getElementById("ib-editor").hidden = true; document.getElementById("ib-main").hidden = false; }
+  async function ibSaveTemplate(){
+    var v = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ""; }, st = document.getElementById("ib-ed-status"), isNew = ib.editing === "new";
+    var name = v("ibe-name"); if(!name){ st.style.color = "var(--critical)"; st.textContent = "Give the template a name."; return; }
+    var layout = v("ibe-layout"), pctv = function(id){ var s = v(id); return s === "" ? null : Math.round(Number(s) * 100) / 10000; }, cfg = {};
+    if(layout === "peak") cfg = { peak_mult: Number(v("ibe-pm")) || 1.3, ot_mult: Number(v("ibe-otm")) || 1.5 };
+    else{
+      var mk = {}; [["reg", "ibe-mreg"], ["ot", "ibe-mot"], ["vac", "ibe-mvac"], ["bonus", "ibe-mbonus"], ["other", "ibe-mother"]].forEach(function(p){ var x = pctv(p[1]); if(x !== null) mk[p[0]] = x; });
+      cfg = { markups: mk, ot_mult: Number(v("ibe-otm")) || 1.5, show_vac: document.getElementById("ibe-showvac").checked, vac_label: v("ibe-vaclabel") || "Vac/Hol Hours", bonus_label: v("ibe-bonuslabel") || "Bonus", show_other: document.getElementById("ibe-showother").checked, other_label: v("ibe-otherlabel") || "boot reimb/ref fee" };
+      if(v("ibe-tier")) cfg.tier_rule = v("ibe-tier");
+    }
+    if(layout === "peak" && v("ibe-tier")) cfg.tier_rule = v("ibe-tier");
+    var old = isNew ? null : ib.tpls.filter(function(t){ return t.id === ib.editing; })[0];
+    if(old && old.config && old.config.markups_shown) cfg.markups_shown = old.config.markups_shown;
+    var roster = ibLines(document.getElementById("ibe-roster").value).map(function(line){
+      var p = line.split(",").map(function(x){ return x.trim(); }), e = { name: p[0], rate: p[1] === undefined || p[1] === "" ? null : Number(p[1]) };
+      if(layout !== "peak"){ if(p[2]) e.shift = p[2]; if(p[3]) e.job = p[3]; } return e;
+    }).filter(function(e){ return e.name; });
+    var row = { name: name, billing_company: v("ibe-bc") || null, layout: layout, bill_to: ibLines(document.getElementById("ibe-bill").value), remit_to: ibLines(document.getElementById("ibe-remit").value), customer_id: v("ibe-cust") || null, qbo_match_key: v("ibe-qbo") || null,
+      last_invoice: v("ibe-last") || null, config: cfg, roster: roster, notes: document.getElementById("ibe-notes").value.trim() || null };
+    if(isNew){ row.id = genId("tpl"); row.sort_order = 1000 + ib.tpls.length; } else row.is_active = document.getElementById("ibe-active").checked;
+    st.style.color = "var(--text-secondary)"; st.textContent = "Saving…";
+    var r = isNew ? await sb.from("invoice_templates").insert(row) : await sb.from("invoice_templates").update(row).eq("id", ib.editing);
+    if(r.error){ st.style.color = "var(--critical)"; st.textContent = ibSqlMsg(r.error); return; }
+    var keep = isNew ? row.id : ib.editing; ib.tpl = null; ib.editing = null;
+    ibCloseEditor(); await ibInit(); var sel = document.getElementById("ib-tpl"); if(Array.prototype.some.call(sel.options, function(o){ return o.value === keep; })){ sel.value = keep; await ibOpenTemplate(keep); }
+  }
 
 
   // ---------- home page: calendar + reminders ----------
