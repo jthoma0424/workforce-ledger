@@ -2073,6 +2073,7 @@
                   </div>
                   <div class="row-actions">
                     <button type="button" class="btn-sm" id="ib-add-row">+ Add employee</button>
+                    <button type="button" class="btn-sm" id="ib-refresh-site" title="Add anyone Active on the site for this location who is not on the grid yet">Add active employees from site</button>
                     <button type="button" class="icon-btn" id="ib-clear">Clear hours</button>
                   </div>
                 </div>
@@ -7451,6 +7452,7 @@ var RELIEF = (function(){
       document.getElementById("ib-tpl").addEventListener("change", function(){ ibOpenTemplate(this.value); });
       ["ib-ps", "ib-pe", "ib-date", "ib-num"].forEach(function(id){ document.getElementById(id).addEventListener("change", ibHeaderChanged); });
       document.getElementById("ib-add-row").addEventListener("click", function(){ ib.d.lines.push(ibBlankLine()); ibRenderGrid(); });
+      document.getElementById("ib-refresh-site").addEventListener("click", ibRefreshFromSite);
       document.getElementById("ib-clear").addEventListener("click", function(){ if(!window.confirm("Clear all hours and amounts on this invoice? The employee names and rates stay.")) return; ib.d.lines.forEach(function(l){ ["reg", "ot", "vac", "bonus", "other", "auto"].forEach(function(k){ l[k] = ""; }); }); ibRenderGrid(); });
       document.getElementById("ib-paste-go").addEventListener("click", ibPasteGo);
       document.getElementById("ib-save").addEventListener("click", function(){ ibSaveDraft(true); });
@@ -7494,11 +7496,83 @@ var RELIEF = (function(){
   function ibNewDraft(){
     var p = ibDefaultPeriod(), tpl = ib.tpl;
     return { id: null, invoice_number: ibNextNumber(tpl.last_invoice), invoice_date: p.date, period_start: p.start, period_end: p.end, tier_extra: 0, status: "draft", qbo_id: null, invoices_id: null, notes: "",
-      lines: (tpl.roster || []).map(function(e){ var l = ibBlankLine(); l.name = e.name || ""; l.rate = e.rate == null ? "" : e.rate; if(e.shift) l.shift = e.shift; if(e.job) l.job = e.job; return l; }) };
+      lines: ibRosterLines() };
+  }
+  // Employees for a new invoice: the site's Active placements for the linked customer (rates and shift/job come from the saved
+  // roster when the name matches, otherwise from the placement's pay rate). With no linked customer, or none Active, the saved roster is used.
+  function ibRosterLines(){
+    var tpl = ib.tpl, roster = tpl.roster || [], act = ib.active || [], rmap = {};
+    ib.rosterNote = "";
+    roster.forEach(function(e, i){ ibNameKeys(e.name).forEach(function(k){ if(rmap[k] === undefined) rmap[k] = i; }); });
+    function fromRoster(e){ var l = ibBlankLine(); l.name = e.name || ""; l.rate = e.rate == null ? "" : e.rate; if(e.shift) l.shift = e.shift; if(e.job) l.job = e.job; return l; }
+    if(!tpl.customer_id || !act.length) return roster.map(fromRoster);
+    var used = {}, out = [];
+    act.forEach(function(a){
+      var idx; ibNameKeys(a.name).forEach(function(k){ if(idx === undefined && rmap[k] !== undefined) idx = rmap[k]; });
+      var l;
+      if(idx !== undefined){ used[idx] = 1; l = fromRoster(roster[idx]); if(l.rate === "" && a.rate) l.rate = a.rate; }
+      else { l = ibBlankLine(); l.name = a.name; l.rate = a.rate || ""; l._site = true; }
+      out.push(l);
+    });
+    out.sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    var gone = roster.filter(function(e, i){ return !used[i]; }).map(function(e){ return e.name; });
+    ib.rosterNote = act.length + " active employee" + (act.length === 1 ? "" : "s") + " loaded from the site." + (gone.length ? " Left off (on the saved roster but not Active on the site): " + gone.join(", ") + "." : "");
+    return out;
+  }
+  async function ibLoadActive(){
+    ib.active = [];
+    if(!ib.tpl || !ib.tpl.customer_id) return;
+    var r = await sb.from("placements").select("worker_name,pay_rate,status,is_deleted").eq("customer_id", ib.tpl.customer_id).eq("status", "Active");
+    if(r.error) return;
+    var seen = {};
+    (r.data || []).forEach(function(p){ if(p.is_deleted || !p.worker_name) return; var k = ibNameKeys(p.worker_name)[0]; if(seen[k]) return; seen[k] = 1; ib.active.push({ name: String(p.worker_name).trim(), rate: p.pay_rate == null || Number(p.pay_rate) > 500 ? "" : Number(p.pay_rate) }); });
+  }
+  // best-guess site customer for an unlinked location, offered as a one-click link
+  function ibToks(s){ return String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(function(t){ return t.length > 1 && ["llc", "inc", "the", "and", "co", "staffing", "workforce", "united", "summit"].indexOf(t) < 0; }); }
+  function ibBestCustomer(tpl){
+    var tt = ibToks(tpl.name), best = null, bs = 0, tie = false;
+    if(!tt.length) return null;
+    ib.customers.forEach(function(c){
+      var ct = ibToks(c.name); if(!ct.length) return;
+      var inter = ct.filter(function(t){ return tt.indexOf(t) >= 0; }).length, sc = inter / Math.min(ct.length, tt.length);
+      if(sc > bs){ bs = sc; best = c; tie = false; } else if(sc === bs && sc > 0){ tie = true; }
+    });
+    return bs >= 0.5 && !tie ? best : null;
+  }
+  function ibLinkSuggest(){
+    var host = document.getElementById("ib-tpl-note"), old = document.getElementById("ib-link-sugg"); if(old) old.remove();
+    if(ib.tpl.customer_id) return;
+    var c = ibBestCustomer(ib.tpl); if(!c) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn-sm"; b.id = "ib-link-sugg"; b.style.marginLeft = "8px";
+    b.textContent = "Link to " + c.name + " (pulls its active employees)";
+    b.addEventListener("click", async function(){
+      b.disabled = true;
+      var r = await sb.from("invoice_templates").update({ customer_id: c.id }).eq("id", ib.tpl.id);
+      if(r.error){ ibStatus("Couldn't link: " + r.error.message, "err"); b.disabled = false; return; }
+      ib.tpl.customer_id = c.id;
+      var empty = !ib.d.id && ib.d.lines.every(function(l){ return !l.reg && !l.ot && !l.vac && !l.bonus && !l.other && !l.auto; });
+      if(empty){ await ibLoadActive(); ib.d.lines = ibRosterLines(); ibRenderAll(); ibStatus("Linked to " + c.name + ". " + (ib.rosterNote || "No active employees found on the site for it, so the saved roster is kept."), "ok"); }
+      else { ibStatus("Linked to " + c.name + ".", "ok"); await ibRefreshFromSite(); ibRenderAll(); }
+    });
+    host.appendChild(b);
+  }
+  // add any Active employee who is not already on the grid (never removes or changes a line)
+  async function ibRefreshFromSite(){
+    if(!ib.tpl.customer_id){ ibStatus("Link this location to a site customer first (Edit template, Site customer).", "err"); return; }
+    await ibLoadActive();
+    var have = {}; ib.d.lines.forEach(function(l){ ibNameKeys(l.name).forEach(function(k){ have[k] = 1; }); });
+    var added = [];
+    ib.active.forEach(function(a){
+      if(ibNameKeys(a.name).some(function(k){ return have[k]; })) return;
+      var l = ibBlankLine(); l.name = a.name; l.rate = a.rate || ""; l._site = true; ib.d.lines.push(l); added.push(a.name);
+    });
+    ibRenderGrid();
+    ibStatus(added.length ? "Added " + added.length + " active employee" + (added.length === 1 ? "" : "s") + " from the site: " + added.join(", ") + "." : "Everyone Active on the site for this location is already on the grid (" + ib.active.length + " found).", added.length ? "ok" : "");
   }
   async function ibOpenTemplate(id){
     ib.tpl = ib.tpls.filter(function(t){ return t.id === id; })[0]; if(!ib.tpl) return;
     ib.checked = false; ibStatus("");
+    await ibLoadActive();
     var r = await sb.from("invoice_drafts").select("*").eq("template_id", id).order("created_at", { ascending: false });
     ib.hist = r.error ? [] : (r.data || []);
     var open = ib.hist.filter(function(h){ return h.status === "draft"; })[0];
@@ -7528,7 +7602,9 @@ var RELIEF = (function(){
     if(tpl.notes) notes.push(tpl.notes);
     if(!tpl.qbo_match_key) notes.push("No QuickBooks customer is chosen for this location yet (Edit template) — the Send to QuickBooks button needs one.");
     if(!tpl.customer_id) notes.push("No site customer is linked yet (Edit template) — adding to the Invoices list needs one.");
+    if(ib.rosterNote && !d.id) notes.push(ib.rosterNote);
     document.getElementById("ib-tpl-note").textContent = notes.join(" ");
+    ibLinkSuggest();
     var peak = tpl.layout === "peak", cfg = ibCfg(tpl);
     document.getElementById("ib-paste-help").textContent = peak
       ? "One row per employee: name, regular hours, overtime hours (tab- or comma-separated). Names match the employees below; new names are added in yellow with no rate."
@@ -7638,7 +7714,7 @@ var RELIEF = (function(){
   }
 
   // ---------- save / history ----------
-  function ibCleanLines(){ return ib.d.lines.map(function(l){ var o = {}; Object.keys(l).forEach(function(k){ if(k !== "_new") o[k] = l[k]; }); return o; }); }
+  function ibCleanLines(){ return ib.d.lines.map(function(l){ var o = {}; Object.keys(l).forEach(function(k){ if(k !== "_new" && k !== "_site") o[k] = l[k]; }); return o; }); }
   async function ibSaveDraft(show){
     var d = ib.d, c = ibCur(); ibHeaderRead();
     if(!d.id) d.id = genId("ibd");
