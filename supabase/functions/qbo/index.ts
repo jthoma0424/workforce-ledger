@@ -508,18 +508,17 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
 
       if (dryRun) { r.ok = true; r.status = "ready"; }
       else {
-        // If QuickBooks itself refuses a repeated number (its duplicate-number setting), add a suffix (-2, -3, ...) and say so.
-        let usedDoc = doc, made: any = null;
-        for (let n = 1; n <= 9 && !made; n++) {
-          if (n > 1) { usedDoc = (doc.slice(0, 21 - String("-" + n).length) + "-" + n); payload.DocNumber = usedDoc; }
-          try {
-            const created = await qbo(key, "invoice", { method: "POST", body: JSON.stringify(payload) });
-            made = created.Invoice;
-          } catch (e) {
-            if (!/duplicate|already (exists|used)|6140/i.test((e as Error).message) || n === 9) throw e;
+        // The invoice number is always entered exactly as it is on the PDF (no "-2" suffix). If QuickBooks itself refuses a repeated number, say so.
+        const usedDoc = doc; let made: any = null;
+        try {
+          const created = await qbo(key, "invoice", { method: "POST", body: JSON.stringify(payload) });
+          made = created.Invoice;
+        } catch (e) {
+          if (/duplicate|already (exists|used)|6140/i.test((e as Error).message)) {
+            throw new Error("QuickBooks won't accept invoice number " + doc + " because it is already used. In QuickBooks go to Settings > Account and settings > Sales > Custom transaction numbers and turn off the warning about duplicate numbers, or change the number here and send again. (" + (e as Error).message + ")");
           }
+          throw e;
         }
-        if (usedDoc !== doc) r.note = "QuickBooks wouldn't accept the repeated number " + doc + ", so it was entered as " + usedDoc + ".";
         r.ok = true; r.status = "created"; r.qbo_id = made?.Id; r.total = made?.TotalAmt; r.doc_used = usedDoc;
         if (classId) {
           const kept = made?.ClassRef?.value === classId || (made?.Line ?? []).some((l: any) => l?.SalesItemLineDetail?.ClassRef?.value === classId);
