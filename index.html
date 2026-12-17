@@ -1762,7 +1762,7 @@
                   <input type="file" id="upl-wc-file" accept=".xlsx,.xls">
                 </div>
                 <div class="crud-field">
-                  <label for="upl-tower-files">Invoice PDFs: Tower (3), Timber Creek, Magic Coil, Midland, plus any contract labor bill such as 84 Coal Center (at least one)</label>
+                  <label for="upl-tower-files">Invoice PDFs: Tower (3), Timber Creek, Magic Coil, Midland, plus any contract labor bill such as 84 Coal Center, plus Frontier&rsquo;s account breakdown PDFs for the 84 locations (at least one)</label>
                   <input type="file" id="upl-tower-files" accept=".pdf" multiple>
                 </div>
               </div>
@@ -1786,7 +1786,7 @@
                 </div>
               </div>
 
-              <div class="panel-sub" style="margin-top:16px;"><strong>Typed-in amounts for this week</strong> &mdash; these count in cost of sales. The FSG amounts are not added to the FSG commission bill. They save with the week when you click Update everything. Leave a box empty for none.</div>
+              <div class="panel-sub" style="margin-top:16px;"><strong>Typed-in amounts for this week</strong> &mdash; these count in cost of sales. Add Frontier&rsquo;s account breakdown PDFs above and the FSG and Greg Presley boxes fill in from them each time you click Review (the Red Bird line is Greg Presley). The FSG amounts are not added to the FSG commission bill. They save with the week when you click Update everything. Leave a box empty for none.</div>
               <div class="upl-row">
                 <div class="crud-field"><label for="upl-man-fsg-km">FSG amount &mdash; 84 Kings Mountain ($)</label><input type="number" id="upl-man-fsg-km" step="0.01" min="0"></div>
                 <div class="crud-field"><label for="upl-man-fsg-st">FSG amount &mdash; 84 Statesville ($)</label><input type="number" id="upl-man-fsg-st" step="0.01" min="0"></div>
@@ -2413,7 +2413,7 @@ window.addEventListener("unhandledrejection", function(e){
 
   var SEED_SNAPSHOT = {};
 
-  var SITE_NAMES = {"10009":{"name":"84 Chalfont","company":"United Workforce LLC"},"10008":{"name":"84 KIngs Mountain","company":"United Workforce LLC"},"10015":{"name":"84 Coal Center","company":"United Workforce LLC"},"10010":{"name":"84 Statesville","company":"United Workforce LLC"},"10007":{"name":"84 Indiana","company":"Monarch Staffing LLC"},"10047":{"name":"84 Delaware","company":"Summit Strategies LLC"},"10012":{"name":"Comtech","company":"Southeast Workforce LLC"},"10052":{"name":"Rafters & Walls","company":"Summit Strategies LLC"},"10053":{"name":"McIntosh Box & Pallet","company":"Summit Strategies LLC"},"10000":{"name":"Alltruss","company":"Peak Staffing LLC"},"10001":{"name":"Rollin Coal","company":"Peak Staffing LLC"},"10028":{"name":"Aroostook","company":"Dynamic Capacity Staffing LLC"},"10026":{"name":"Bonnell Georgia","company":"Dynamic Capacity Staffing LLC"},"10020":{"name":"Bonnell Indiana","company":"Dynamic Capacity Staffing LLC"},"10022":{"name":"Bonnell Michigan","company":"Dynamic Capacity Staffing LLC"},"10019":{"name":"Bonnell Tennessee","company":"Dynamic Capacity Staffing LLC"},"10014":{"name":"Christmas Lumber","company":"Dynamic Capacity Staffing LLC"},"10023":{"name":"Fay Block","company":"Dynamic Capacity Staffing LLC"},"10035":{"name":"Key Manufacturing","company":"Dynamic Capacity Staffing LLC"},"10030":{"name":"Live Oaks Broxton","company":"Dynamic Capacity Staffing LLC"},"10029":{"name":"Live Oaks Waycross","company":"Dynamic Capacity Staffing LLC"},"10038":{"name":"Live Oaks WIllacoochie","company":"Dynamic Capacity Staffing LLC"},"10039":{"name":"Mobile","company":"Dynamic Capacity Staffing LLC"},"10032":{"name":"Mueller Refrigeration","company":"Dynamic Capacity Staffing LLC"},"10016":{"name":"Tower Hensley","company":"Dynamic Capacity Staffing LLC"},"10017":{"name":"Tower Martinez","company":"Dynamic Capacity Staffing LLC"},"10018":{"name":"Tower Olney","company":"Dynamic Capacity Staffing LLC"},"10027":{"name":"Townsend","company":"Dynamic Capacity Staffing LLC"},"10044":{"name":"Arizona Building Supply","company":"Dynamic Capacity Staffing LLC"},"10046":{"name":"Novotny","company":"Dynamic Capacity Staffing LLC"},"10037":{"name":"Timber Creek","company":"Dynamic Capacity Staffing LLC"},"10024":{"name":"Witt","company":"Dynamic Capacity Staffing LLC"},"10050":{"name":"Apex","company":"Dynamic Capacity Staffing LLC"},"10051":{"name":"Hitek Truss","company":"Dynamic Capacity Staffing LLC"},"10056":{"name":"Magic Coil Products LLC","company":"Dynamic Capacity Staffing LLC"},"10054":{"name":"True House Jacksonville","company":"Dynamic Capacity Staffing LLC"},"10062":{"name":"Midland Truss","company":"Dynamic Capacity Staffing LLC"},"10002":{"name":"Probuild","company":"Southeast Workforce Solutions LLC"},"10013":{"name":"BFS-Harrisburg","company":"Southeast Workforce Solutions LLC"},"10059":{"name":"BFS-Apex","company":"Southeast Workforce Solutions LLC"},"10058":{"name":"BFS-Cowpens","company":"Southeast Workforce Solutions LLC"},"10060":{"name":"BFS-Middlesex","company":"Southeast Workforce Solutions LLC"},"10061":{"name":"BFS-Spartanburg","company":"Southeast Workforce Solutions LLC"},"10011":{"name":"84 Virginia","company":"Delta Staffing LLC"}};
+  var SITE_NAMES = {"10009":{"name":"84 Chalfont","company":"United Workforce LLC"},"10008":{"name":"84 KIngs Mountain","company":"United Workforce LLC"},"10015":{"name":"84 Coal Center","company":"United Workforce LLC"},"10010":{"name":"84 Statesville","company":"United Workforce LLC"},"10007":{"name":"84 Indiana","company":"Monarch Staffing LLC"},"10047":{"name":"84 Delaware","company":"Summit Strategies LLC"},"10012":{"name":"Comtech","company":"Southeast Workforce LLC"},"10052":{"name":"Rafters & Walls","company":"Summit Strategies LLC"},"10053":{"name":"McIntosh Box & Pallet","company":"Summit Strategies LLC"},"10064":{"name":"Bridgewell Truss","company":"Summit Strategies LLC"},"10000":{"name":"Alltruss","company":"Peak Staffing LLC"},"10001":{"name":"Rollin Coal","company":"Peak Staffing LLC"},"10028":{"name":"Aroostook","company":"Dynamic Capacity Staffing LLC"},"10026":{"name":"Bonnell Georgia","company":"Dynamic Capacity Staffing LLC"},"10020":{"name":"Bonnell Indiana","company":"Dynamic Capacity Staffing LLC"},"10022":{"name":"Bonnell Michigan","company":"Dynamic Capacity Staffing LLC"},"10019":{"name":"Bonnell Tennessee","company":"Dynamic Capacity Staffing LLC"},"10014":{"name":"Christmas Lumber","company":"Dynamic Capacity Staffing LLC"},"10023":{"name":"Fay Block","company":"Dynamic Capacity Staffing LLC"},"10035":{"name":"Key Manufacturing","company":"Dynamic Capacity Staffing LLC"},"10030":{"name":"Live Oaks Broxton","company":"Dynamic Capacity Staffing LLC"},"10029":{"name":"Live Oaks Waycross","company":"Dynamic Capacity Staffing LLC"},"10038":{"name":"Live Oaks WIllacoochie","company":"Dynamic Capacity Staffing LLC"},"10039":{"name":"Mobile","company":"Dynamic Capacity Staffing LLC"},"10032":{"name":"Mueller Refrigeration","company":"Dynamic Capacity Staffing LLC"},"10016":{"name":"Tower Hensley","company":"Dynamic Capacity Staffing LLC"},"10017":{"name":"Tower Martinez","company":"Dynamic Capacity Staffing LLC"},"10018":{"name":"Tower Olney","company":"Dynamic Capacity Staffing LLC"},"10027":{"name":"Townsend","company":"Dynamic Capacity Staffing LLC"},"10044":{"name":"Arizona Building Supply","company":"Dynamic Capacity Staffing LLC"},"10046":{"name":"Novotny","company":"Dynamic Capacity Staffing LLC"},"10037":{"name":"Timber Creek","company":"Dynamic Capacity Staffing LLC"},"10024":{"name":"Witt","company":"Dynamic Capacity Staffing LLC"},"10050":{"name":"Apex","company":"Dynamic Capacity Staffing LLC"},"10051":{"name":"Hitek Truss","company":"Dynamic Capacity Staffing LLC"},"10056":{"name":"Magic Coil Products LLC","company":"Dynamic Capacity Staffing LLC"},"10054":{"name":"True House Jacksonville","company":"Dynamic Capacity Staffing LLC"},"10062":{"name":"Midland Truss","company":"Dynamic Capacity Staffing LLC"},"10002":{"name":"Probuild","company":"Southeast Workforce Solutions LLC"},"10013":{"name":"BFS-Harrisburg","company":"Southeast Workforce Solutions LLC"},"10059":{"name":"BFS-Apex","company":"Southeast Workforce Solutions LLC"},"10058":{"name":"BFS-Cowpens","company":"Southeast Workforce Solutions LLC"},"10060":{"name":"BFS-Middlesex","company":"Southeast Workforce Solutions LLC"},"10061":{"name":"BFS-Spartanburg","company":"Southeast Workforce Solutions LLC"},"10011":{"name":"84 Virginia","company":"Delta Staffing LLC"}};
 
   var HEADCOUNT_HISTORY = [];
 
@@ -8877,11 +8877,18 @@ var RELIEF = (function(){
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
     var buf = await file.arrayBuffer();
     var doc = await pdfjsLib.getDocument({ data: buf }).promise;
-    var text = "";
+    var text = "", items = [];
     for(var p=1; p<=doc.numPages; p++){
       var page = await doc.getPage(p);
       var content = await page.getTextContent();
       text += content.items.map(function(it){ return it.str; }).join(" ") + "\n";
+      content.items.forEach(function(it){ if(it.str && it.str.trim()) items.push({ s: it.str, x: it.transform[4], y: it.transform[5], p: p }); });
+    }
+    // Frontier "ACCOUNT BREAKDOWN" statement for an 84 Lumber location: what 84 owes, split into payroll, Red Bird (Greg Presley) and Frontier (FSG).
+    // The PDF's text order does not follow the page, so read it row by row (same height = same row) to keep each label with its amount.
+    if(/ACCOUNT\s+BREAKDOWN/i.test(text) && /owed\s+to\s+Frontier\s+Solutions/i.test(text)){
+      var bd = parseFrontierBreakdown(items, file.name, text);
+      if(bd) return bd;
     }
     // CACH Labor / Frontier "contract labor" bill for one location, e.g. "NAME (84 LUMBER - COAL CENTER)  Payroll  Bonus  TOTAL ... Total Payroll: 12,197.29 x 8% Markup"
     var clName = text.match(/NAME\s*\(\s*([^)]+?)\s*\)\s*Payroll/i);
@@ -8896,9 +8903,33 @@ var RELIEF = (function(){
     }
     return parseInvoiceText(text, file.name);
   }
+  function pdfRowsFromItems(items){
+    var sorted = items.slice().sort(function(a, b){ return a.p - b.p || b.y - a.y || a.x - b.x; }), rows = [];
+    sorted.forEach(function(it){
+      var last = rows[rows.length - 1];
+      if(last && last.p === it.p && Math.abs(last.y - it.y) <= 4) last.parts.push(it);
+      else rows.push({ p: it.p, y: it.y, parts: [it] });
+    });
+    return rows.map(function(r){ return r.parts.sort(function(a, b){ return a.x - b.x; }).map(function(i){ return i.s; }).join(" ").replace(/\s+/g, " ").trim(); });
+  }
+  function parseFrontierBreakdown(items, fileName, text){
+    var rows = pdfRowsFromItems(items), out = { frontierBreakdown: true, fileName: fileName, locationRaw: "", total: null, payroll: null, redBird: 0, fsg: null, swShare: null, fourWard: null, invoiceNumber: "" };
+    function money(r){ var m = r.match(/(\d[\d,]*\.\d{2})\s*$/) || r.match(/\$\s*(\d[\d,]*\.\d{2})/); return m ? Number(m[1].replace(/,/g, "")) : null; }
+    rows.forEach(function(r){
+      var m;
+      if((m = r.match(/84\s*Lumber\s*\(\s*([^)]+?)\s*\)\s*owes/i))){ out.locationRaw = m[1]; out.total = money(r); }
+      else if(/owed\s+to\s+Frontier\s+Solutions/i.test(r)) out.fsg = money(r);
+      else if(/owed\s+to\s+Red\s*Bird/i.test(r)) out.redBird = money(r) || 0;
+      else if(/Southeast\s+Workforce\s*\(?\s*payroll/i.test(r)) out.payroll = money(r);
+      else if(/owes\s+4ward/i.test(r)) out.fourWard = money(r);
+      else if(/Southeast\s+Workforce\s*\(\s*\d+\s*%/i.test(r)) out.swShare = money(r);
+    });
+    var n = text.match(/Invoice\s+Number\s*:?\s*([A-Za-z0-9\-]+)/i); out.invoiceNumber = n ? n[1] : "";
+    if(!out.locationRaw || out.fsg === null) return null;
+    return out;
+  }
   function parseInvoiceText(text, fileName){
-    var amtRe = /INVOICE AMOUNT\s*\$?\s*(\d[\d,\s]*\.\d{2})/gi, amtMatch = null, m;
-    while((m = amtRe.exec(text)) !== null) amtMatch = m;   // the last one is the grand total
+    var amtFound = invAmountFromText(text);
     var periodMatch = text.match(/Payroll Period\s*(\d{2}\/\d{2}\/\d{4})\s*-\s*(\d{2}\/\d{2}\/\d{4})/i);
     var numMatch = text.match(/Invoice Number\s+([A-Za-z0-9\-]+)/i);
     // "Tower Extrusions - Olney, TX" (location = the town) or "Tower Extrusions - Wylie, TX (Martinez)" (two Wylie sites: the name in brackets is the location)
@@ -8911,8 +8942,8 @@ var RELIEF = (function(){
       else if(/magic coil/i.test(hay)) loc = "Magic Coil Products LLC";
       else if(/timber creek/i.test(hay)) loc = "Timber Creek Housing";
     }
-    if(!amtMatch) throw new Error(fileName + ": couldn't find an INVOICE AMOUNT line in this PDF.");
-    var invoiceAmount = Number(amtMatch[1].replace(/[,\s]/g, ""));
+    if(amtFound === null) throw new Error(fileName + ": couldn't find an INVOICE AMOUNT line in this PDF.");
+    var invoiceAmount = amtFound;
     // Sales is the INVOICE AMOUNT on the invoice, i.e. after any boot/tool or loan deductions.
     var salesAmount = invoiceAmount;
     var isFrontier = /Frontier Solutions Group/i.test(text);
@@ -9078,6 +9109,19 @@ var RELIEF = (function(){
       for(var t=0; t<towerFiles.length; t++){
         try{
           var inv = await parseTowerInvoicePdf(towerFiles[t]);
+          if(inv.frontierBreakdown){
+            var bdLoc = { "kingsmountain": ["84 Kings Mountain", "upl-man-fsg-km", "upl-man-gp-km"], "statesville": ["84 Statesville", "upl-man-fsg-st", "upl-man-gp-st"], "coalcenter": ["84 Coal Center", "upl-man-fsg-cc", null] }[String(inv.locationRaw).toLowerCase().replace(/[^a-z]/g, "")];
+            if(!bdLoc){ uplAddWarning(warnings, inv.fileName + ": Frontier breakdown for \"" + inv.locationRaw + "\" isn't one of 84 Kings Mountain, 84 Statesville or 84 Coal Center — not applied."); continue; }
+            document.getElementById(bdLoc[1]).value = String(round2(inv.fsg));
+            var bdMsg = bdLoc[0] + ": FSG " + fmtUSD(round2(inv.fsg));
+            if(bdLoc[2]){ if(inv.redBird > 0){ document.getElementById(bdLoc[2]).value = String(round2(inv.redBird)); bdMsg += ", Greg Presley (Red Bird) " + fmtUSD(round2(inv.redBird)); } }
+            else if(inv.redBird > 0) uplAddWarning(warnings, bdLoc[0] + ": this breakdown has " + fmtUSD(round2(inv.redBird)) + " owed to Red Bird, but there is no Greg Presley box for " + bdLoc[0] + " — not applied.");
+            uplAddWarning(warnings, bdMsg + " read from " + inv.fileName + ".");
+            var bdSum = (inv.payroll || 0) + (inv.redBird || 0) + inv.fsg + (inv.swShare || 0) + (inv.fourWard || 0);
+            if(inv.total !== null && inv.payroll !== null && Math.abs(bdSum - inv.total) > 0.05)
+              uplAddWarning(warnings, inv.fileName + ": the lines don't add up to the " + fmtUSD(inv.total) + " total (" + fmtUSD(round2(bdSum)) + "). Check the FSG and Greg Presley amounts for " + bdLoc[0] + ".");
+            continue;
+          }
           if(inv.contractLabor){
             var raw = String(inv.locationRaw).trim();
             var cands = [raw, raw.replace(/^84\s*lumber\s*[-\u2013]\s*/i, "84 "), raw.replace(/^84\s*lumber\s*[-\u2013]\s*/i, ""), raw.replace(/\s*[-\u2013]\s*/g, " ")];
@@ -10608,7 +10652,18 @@ var RELIEF = (function(){
 
   // ---- Invoices -> QuickBooks: read customer invoice PDFs ----
   function qbiMoney(s){ return Number(String(s).replace(/[,\s$]/g, "")); }
-  function qbiIsoFromUs(s){ var m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2) : ""; }
+  // The grand total on an invoice PDF. Standard layout: "INVOICE AMOUNT  $ 4,179.05". Peak Staffing layout (All Truss, Rollin Coal):
+  // "TOTAL INVOICE AMOUNT  248.40  12,095.29", where the first figure is total hours and the last is the amount. Returns a number, or null.
+  function invAmountFromText(text){
+    var flat = String(text || "").replace(/\s+/g, " ");
+    var re = /(TOTAL\s+)?INVOICE\s+AMOUNT\s*:?\s*((?:\$?\s*\(?\d[\d,]*\.\d{2}\)?\s*){1,3})/gi, m, last = null;
+    while((m = re.exec(flat)) !== null) last = m;     // the last one is the grand total
+    if(!last) return null;
+    var nums = last[2].match(/\d[\d,]*\.\d{2}/g) || [];
+    if(!nums.length) return null;
+    return qbiMoney(last[1] && nums.length > 1 ? nums[nums.length - 1] : nums[0]);
+  }
+  function qbiIsoFromUs(s){ var m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m && m[3].length === 3) m = null; return m ? (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2) : ""; }
   // "AZBS Tucson Lumber Invoice WE 11.07.26 - REVISION.pdf" -> "azbs tucson lumber"; the key a customer mapping is saved under
   function qbiKey(fileName){
     return String(fileName || "").replace(/\.pdf$/i, "").replace(/\(\d+\)/g, " ")
@@ -10625,11 +10680,9 @@ var RELIEF = (function(){
   // text = all page text joined with spaces (pdf.js order). Throws if no amount can be found.
   function qbiParseText(text, fileName){
     var flat = String(text || "").replace(/\s+/g, " ");
-    var amtRe = /INVOICE\s+AMOUNT\s*:?\s*\$?\s*(\(?\d[\d,\s]*\.\d{2}\)?)/gi, am = null, m;
-    while((m = amtRe.exec(flat)) !== null) am = m;     // the last one is the grand total
-    if(!am) throw new Error("couldn't find an INVOICE AMOUNT line");
-    var amount = qbiMoney(am[1].replace(/[()]/g, ""));
-    var per = flat.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})/);
+    var amount = invAmountFromText(flat);
+    if(amount === null) throw new Error("couldn't find an INVOICE AMOUNT line");
+    var per = flat.match(/(\d{1,2}\/\d{1,2}\/\d{2,4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/);
     var perEnd = per ? qbiIsoFromUs(per[2]) : "", perStart = per ? qbiIsoFromUs(per[1]) : "";
     if(!per){   // text on a few PDFs overlaps ("Perio1d1 /01/2026 - 11/07/2026"): keep the end date
       var e = flat.match(/-\s*(\d{1,2}\/\d{1,2}\/\d{4})/);
@@ -10638,7 +10691,7 @@ var RELIEF = (function(){
     var num = flat.match(/Invoice\s+Number\s*:?\s*([A-Za-z0-9\-]+)/i);
     var number = num ? num[1] : "";
     if(!number){ var n2 = flat.match(/PO Box 156\s+([A-Za-z0-9\-]{1,12})\s+Locust/i); if(n2 && !/^\d{5}$/.test(n2[1])) number = n2[1]; }
-    var dm = flat.match(/Invoice\s+Date\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    var dm = flat.match(/Invoice\s+Date\s*:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i);
     return {
       text: flat.toLowerCase(),
       fileName: fileName, key: qbiKey(fileName), amount: amount, invoiceNumber: number,
