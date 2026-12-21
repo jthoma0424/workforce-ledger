@@ -478,10 +478,7 @@ async function sendInvoices(key: string, invoices: Inv[], dryRun: boolean, userI
 
       // Already sent? The invoice NUMBER alone doesn't count (numbers can repeat across customers):
       // it's a repeat only if the same number went in for the same customer and amount.
-      const { data: loggedRows } = await admin.from("qbo_invoice_log").select("qbo_id,created_at,customer,amount")
-        .eq("realm_id", conn.realm_id).eq("doc_number", doc).eq("customer", inv.customer);
-      const logged = (loggedRows ?? []).find((x: any) => Math.abs(Number(x.amount) - amount) < 0.005);
-      if (logged) { r.status = "exists"; r.qbo_id = logged.qbo_id; throw new Error("Invoice " + doc + " for " + inv.customer + " (" + amount.toFixed(2) + ") was already sent from this site on " + String(logged.created_at).slice(0, 10) + "."); }
+      // (the site's own log is not used to block a re-send: if the invoice was deleted in QuickBooks, it can be sent again)
       const existing = await query(key, `select Id, TotalAmt, CustomerRef from Invoice where DocNumber = '${esc(doc)}'`);
       const withNumber = existing.Invoice ?? [];
       const same = withNumber.find((x: any) => String(x.CustomerRef?.value) === String(customerId) && Math.abs(Number(x.TotalAmt) - amount) < 0.005);
@@ -581,8 +578,7 @@ async function sendBills(key: string, bills: Bill[], dryRun: boolean, userId: st
       if (!b.vendor) throw new Error("Vendor is blank.");
       if (!Array.isArray(b.lines) || !b.lines.length) throw new Error("The bill has no lines.");
 
-      const { data: logged } = await admin.from("qbo_invoice_log").select("qbo_id,created_at").eq("realm_id", conn.realm_id).eq("doc_number", doc).maybeSingle();
-      if (logged) { r.status = "exists"; throw new Error("Bill " + doc + " was already sent from this site on " + String(logged.created_at).slice(0, 10) + "."); }
+      // (the site's own log is not used to block a re-send: if the bill was deleted in QuickBooks, it can be sent again)
       const existing = await query(key, `select Id from Bill where DocNumber = '${esc(doc)}'`);
       if (existing.Bill?.length) { r.status = "exists"; throw new Error("Bill " + doc + " is already in QuickBooks."); }
 
