@@ -873,6 +873,14 @@
   .ib-ed-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:0 18px;}
   .ib-ed-grid .full{grid-column:1/-1;}
   .ib-ed-grid textarea{min-height:84px;}
+  .wh-ok{color:var(--good); font-weight:600;} .wh-warn{color:#b7791f; font-weight:600;} .wh-bad{color:var(--critical); font-weight:600;} .wh-none{color:var(--text-secondary);}
+  #wh-table tbody tr.wh-week{cursor:pointer;} #wh-table tbody tr.wh-week:hover td{background:var(--surface-2, rgba(127,127,127,.08));}
+  #wh-table td{vertical-align:top;} #wh-table td .wh-sub{display:block; font-size:11.5px; font-weight:400; color:var(--text-secondary); margin-top:2px;}
+  .wh-detail td{background:var(--surface-1); padding:14px 18px;}
+  .wh-task{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--border);} .wh-task:last-child{border-bottom:0;}
+  .wh-task-name{flex:0 0 190px; font-weight:600;} .wh-task-body{flex:1 1 320px; font-size:13px;} .wh-task-act{flex:0 0 auto; display:flex; gap:8px; flex-wrap:wrap;}
+  .wh-res{margin-top:6px; font-size:12.5px;}
+  #upl-redo-note{margin-bottom:14px; padding:12px 16px; border:1px solid var(--border); border-left:4px solid var(--accent, #2b6cb0); border-radius:10px; background:var(--surface-1); font-size:13.5px; display:flex; gap:12px; align-items:flex-start;} #upl-redo-note div{flex:1;}
   .sticky-hbar{position:sticky; bottom:0; z-index:6; overflow-x:auto; overflow-y:hidden; height:16px; margin-top:2px; background:var(--surface-1); border-top:1px solid var(--border);}
   .sticky-hbar > div{height:1px;}
   .sticky-hbar::-webkit-scrollbar{height:12px;}
@@ -1247,6 +1255,7 @@
         <button class="pill" type="button" data-section="placements">Placements &amp; workforce</button>
         <button class="pill" type="button" data-section="payroll">Payroll &amp; commissions</button>
         <button class="pill admin-only" type="button" data-section="upload" hidden>Weekly update</button>
+        <button class="pill admin-only" type="button" data-section="wkhist" hidden>Weekly history</button>
         <button class="pill admin-only" type="button" data-section="invbuilder" hidden>Invoice builder</button>
         <button class="pill admin-only" type="button" data-section="qbinv" hidden>Invoices to QuickBooks</button>
         <button class="pill admin-only" type="button" data-section="settings" hidden>Settings</button>
@@ -2134,6 +2143,31 @@
                 </div>
               </section>
             </div>
+          </div>
+        </div>
+
+        <div class="view" id="view-wkhist" hidden>
+          <div class="panel-row" style="grid-template-columns:1fr;">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="panel-title">Weekly update history</div>
+                  <div class="panel-sub">Every week that has been saved, and whether each step finished. Click a week to see what is missing and redo just that step. Bills that were uploaded to QuickBooks as a CSV file instead of sent from here show as &ldquo;Not sent from site&rdquo;.</div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="btn-sm" id="wh-more">Show 12 more weeks</button>
+                  <button type="button" class="icon-btn" id="wh-refresh">Refresh</button>
+                </div>
+              </div>
+              <div class="login-msg err" id="wh-err" style="display:none; margin-bottom:10px;"></div>
+              <div class="panel-sub" id="wh-loading">Loading&hellip;</div>
+              <div class="table-scroll">
+                <table class="data-table" id="wh-table">
+                  <thead><tr><th>Week ending</th><th>Payroll &amp; commissions</th><th>Sales</th><th>Placements</th><th>Key Risk bill</th><th>FSG bill</th><th>Needs attention</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -4835,7 +4869,7 @@ var RELIEF = (function(){
   })();
 
   // ---------- section nav ----------
-  var SECTION_IDS = ["home", "finance", "customers", "companies", "invbuilder", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
+  var SECTION_IDS = ["home", "finance", "customers", "companies", "invbuilder", "wkhist", "invoices", "placements", "payroll", "paytools", "upload", "qbinv", "backfill", "settings", "mobile"];
   var sectionPills = document.querySelectorAll(".pill[data-section]");
   function showSection(sec){
     if(currentRole === "mobile") sec = "mobile";
@@ -4857,6 +4891,7 @@ var RELIEF = (function(){
     else if(sec === "customers") loadCustomers();
     else if(sec === "companies") scInit();
     else if(sec === "invbuilder") ibInit();
+    else if(sec === "wkhist") whInit();
     else if(sec === "invoices") loadInvoices();
     else if(sec === "placements") loadPlacements();
     else if(sec === "payroll" || sec === "paytools") loadPayroll();
@@ -7904,6 +7939,165 @@ var RELIEF = (function(){
     if(r.error){ st.style.color = "var(--critical)"; st.textContent = ibSqlMsg(r.error); return; }
     var keep = isNew ? row.id : ib.editing; ib.tpl = null; ib.editing = null;
     ibCloseEditor(); await ibInit(); var sel = document.getElementById("ib-tpl"); if(Array.prototype.some.call(sel.options, function(o){ return o.value === keep; })){ sel.value = keep; await ibOpenTemplate(keep); }
+  }
+
+
+  // ---------- weekly update history: what finished for each saved week, and a way to redo one step ----------
+  var wh = { inited: false, weeks: 12, data: {}, open: {} };
+  function whErr(m){ var el = document.getElementById("wh-err"); el.textContent = m || ""; el.style.display = m ? "block" : "none"; }
+  function whChip(kind, text, sub){
+    var sym = { ok: "\u2713", warn: "!", bad: "\u2717", none: "\u2013" }[kind] || "";
+    return '<span class="wh-' + kind + '">' + sym + " " + escHtml(text) + "</span>" + (sub ? '<span class="wh-sub">' + escHtml(sub) + "</span>" : "");
+  }
+  function whList(arr, max){ var u = arr.filter(function(x, i){ return arr.indexOf(x) === i; }); return u.length > (max || 6) ? u.slice(0, max || 6).join(", ") + " and " + (u.length - (max || 6)) + " more" : u.join(", "); }
+  function whSum(rows, f){ return round2(rows.reduce(function(s, r){ return s + (Number(r[f]) || 0); }, 0)); }
+  async function whInit(){
+    if(!isAdmin()){ whErr("The weekly history is for admins."); document.getElementById("wh-loading").hidden = true; return; }
+    if(!wh.inited){
+      wh.inited = true;
+      document.getElementById("wh-more").addEventListener("click", function(){ wh.weeks += 12; whLoad(); });
+      document.getElementById("wh-refresh").addEventListener("click", whLoad);
+      document.getElementById("wh-table").addEventListener("click", whClick);
+    }
+    await whLoad();
+  }
+  async function whLoad(){
+    var loading = document.getElementById("wh-loading"); loading.hidden = false; whErr("");
+    try{
+      var t = new Date(), today = t.getFullYear() + "-" + pad2(t.getMonth() + 1) + "-" + pad2(t.getDate());
+      var from = isoAddDays(today, -(7 * wh.weeks + 7));
+      await ensureBillLocs();
+      var r = await Promise.all([
+        fetchAllRows("payroll_data", "check_date,company,customer,staffing_location,state,sales,wages,workers_comp,commissions,is_deleted", function(q){ return q.gte("check_date", from).order("id"); }),
+        fetchAllRows("fsg_commission", "check_date,company,staffing_location,state,fsg_commission,owed_to_s4l,is_deleted", function(q){ return q.gte("check_date", from).order("id"); }),
+        fetchAllRows("placements", "check_date,status,is_deleted", function(q){ return q.gte("check_date", from).eq("status", "Active").order("id"); }),
+        fetchAllRows("qbo_invoice_log", "doc_number,customer,amount,txn_date,source_file,created_at,env", function(q){ return q.gte("txn_date", from).eq("source_file", "vendor bill").order("created_at"); }).catch(function(){ return null; })
+      ]);
+      var data = {};
+      function wk(d){ return data[d] = data[d] || { week: d, pay: [], fsg: [], plc: 0, log: [] }; }
+      r[0].filter(function(x){ return !x.is_deleted; }).forEach(function(x){ wk(x.check_date).pay.push(x); });
+      r[1].filter(function(x){ return !x.is_deleted; }).forEach(function(x){ if(data[x.check_date]) data[x.check_date].fsg.push(x); });
+      r[2].filter(function(x){ return !x.is_deleted; }).forEach(function(x){ if(data[x.check_date]) data[x.check_date].plc++; });
+      wh.logOk = r[3] !== null;
+      (r[3] || []).forEach(function(x){ if(data[x.txn_date]) data[x.txn_date].log.push(x); });
+      var weeks = Object.keys(data).sort().reverse().slice(0, wh.weeks);
+      wh.data = {}; weeks.forEach(function(d){ wh.data[d] = whAnalyze(data[d]); });
+      wh.order = weeks;
+      whRender();
+    }catch(e){ whErr("Couldn't load the history: " + ((e && e.message) || "unknown error")); }
+    finally{ loading.hidden = true; }
+  }
+  function whAnalyze(w){
+    var a = { week: w.week, pay: w.pay, fsg: w.fsg, plc: w.plc, issues: [] };
+    a.wages = whSum(w.pay, "wages"); a.sales = whSum(w.pay, "sales"); a.wc = whSum(w.pay, "workers_comp");
+    a.noSales = w.pay.filter(function(p){ return (Number(p.wages) || 0) > 0 && (p.sales === null || p.sales === undefined); }).map(function(p){ return p.staffing_location; });
+    a.noWc = w.pay.filter(function(p){ return (Number(p.wages) || 0) > 0 && !(Number(p.workers_comp) > 0) && String(p.company || "").trim() !== WC_INTERNAL_COMPANY; }).map(function(p){ return p.staffing_location; });
+    var lines = computeBillLines(w.week, w.pay, w.fsg);
+    a.expWc = round2(lines.wc.reduce(function(s, l){ return s + l.amount; }, 0));
+    a.expFsg = round2(lines.fsg.reduce(function(s, l){ return s + l.amount; }, 0));
+    a.noClass = lines.wc.concat(lines.fsg).filter(function(l){ return !l.klass && l.category !== WC_CATEGORY_INTERNAL; }).map(function(l){ return l.description.replace(/^.*? \u2014 /, ""); });
+    function lastLog(vendor){ var m = w.log.filter(function(x){ return String(x.customer || "").indexOf(vendor) === 0; }); return m.length ? m[m.length - 1] : null; }
+    a.wcLog = lastLog(WC_VENDOR); a.fsgLog = lastLog(FSG_VENDOR);
+    if(a.noSales.length) a.issues.push("No sales yet for " + whList(a.noSales) + ".");
+    if(a.noWc.length) a.issues.push("Wages but no workers\u2019 comp for " + whList(a.noWc) + " (check the WC rate for that state and class code).");
+    if(a.noClass.length) a.issues.push("No QuickBooks class for " + whList(a.noClass) + " (the location needs an office code), so the bill can\u2019t be sent.");
+    function billIssue(name, exp, log){
+      if(!wh.logOk) return;
+      if(exp > 0 && !log) a.issues.push(name + " bill (" + fmtUSD(exp) + ") hasn\u2019t been sent to QuickBooks.");
+      else if(log && Math.abs(Number(log.amount) - exp) > 0.01) a.issues.push(name + " bill in QuickBooks is " + fmtUSD(Number(log.amount)) + " but the site now works out " + fmtUSD(exp) + " \u2014 a location was probably added or changed after it was sent.");
+    }
+    billIssue("Key Risk", a.expWc, a.wcLog); billIssue("FSG commission", a.expFsg, a.fsgLog);
+    return a;
+  }
+  function whBillCell(exp, log){
+    if(!wh.logOk) return exp > 0 ? whChip("none", fmtUSD(exp), "sent status unavailable") : whChip("none", "none due");
+    if(!log) return exp > 0 ? whChip("bad", "Not sent from site", fmtUSD(exp) + " due") : whChip("none", "none due");
+    if(Math.abs(Number(log.amount) - exp) > 0.01) return whChip("warn", "Sent " + fmtUSD(Number(log.amount)), "site now says " + fmtUSD(exp));
+    return whChip("ok", "Sent " + fmtUSD(Number(log.amount)), log.doc_number);
+  }
+  function whRender(){
+    var tb = document.querySelector("#wh-table tbody"); tb.innerHTML = "";
+    if(!wh.order.length){ tb.innerHTML = '<tr><td colspan="7" class="empty-cell">No weeks saved yet. Do a weekly update first.</td></tr>'; return; }
+    wh.order.forEach(function(d){
+      var a = wh.data[d], n = a.pay.length;
+      var cPay = n ? whChip("ok", n + " locations", fmtUSD(a.wages) + " wages") : whChip("bad", "Not saved");
+      var cSales = !n ? whChip("none", "\u2013") : a.noSales.length ? whChip("warn", (n - a.noSales.length) + " of " + n, a.noSales.length + " missing") : whChip("ok", fmtUSD(a.sales), "all " + n + " locations");
+      var cPlc = a.plc ? whChip("ok", a.plc + " active") : whChip("bad", "Not saved");
+      var tr = document.createElement("tr"); tr.className = "wh-week"; tr.setAttribute("data-week", d);
+      tr.innerHTML = '<td class="strong">' + escHtml(fmtDate(d)) + '</td><td>' + cPay + '</td><td>' + cSales + '</td><td>' + cPlc + '</td><td>' + whBillCell(a.expWc, a.wcLog) + '</td><td>' + whBillCell(a.expFsg, a.fsgLog) + '</td><td>' +
+        (a.issues.length ? whChip("warn", a.issues.length + " thing" + (a.issues.length === 1 ? "" : "s") + " to check") : whChip("ok", "All good")) + "</td>";
+      tb.appendChild(tr);
+      if(wh.open[d]) tb.appendChild(whDetailRow(a));
+    });
+  }
+  function whDetailRow(a){
+    var tr = document.createElement("tr"); tr.className = "wh-detail"; tr.setAttribute("data-detail", a.week);
+    function task(name, body, btns){ return '<div class="wh-task"><div class="wh-task-name">' + name + '</div><div class="wh-task-body">' + body + '</div><div class="wh-task-act">' + btns + '</div></div>'; }
+    function btn(label, act){ return '<button type="button" class="btn-sm" data-act="' + act + '" data-week="' + a.week + '">' + label + "</button>"; }
+    var n = a.pay.length;
+    var html = "";
+    if(a.issues.length) html += '<div class="wh-task"><div class="wh-task-name wh-warn">To check</div><div class="wh-task-body"><ul style="margin:0; padding-left:18px;">' + a.issues.map(function(x){ return "<li>" + escHtml(x) + "</li>"; }).join("") + "</ul></div></div>";
+    html += task("Payroll &amp; commissions", n ? n + " location rows saved. Wages " + fmtUSD(a.wages) + ", workers\u2019 comp " + fmtUSD(a.wc) + ", commissions " + fmtUSD(whSum(a.pay, "commissions")) + ". " + a.fsg.length + " FSG commission row" + (a.fsg.length === 1 ? "" : "s") + "." : "Nothing saved for this week.", btn("Redo payroll &amp; commissions", "payroll"));
+    html += task("Sales &amp; invoices", n ? (a.noSales.length ? "Sales are missing for: " + escHtml(whList(a.noSales, 12)) + "." : "Every location has sales (" + fmtUSD(a.sales) + " total).") : "No payroll rows, so no sales to show.", btn("Redo sales", "invoices"));
+    html += task("Placements", a.plc ? a.plc + " active placements saved with this week\u2019s check date." : "No placements were saved for this week.", btn("Redo placements", "placements"));
+    html += task("Key Risk bill", whBillText(a.expWc, a.wcLog, "Key Risk"), btn("Check with QuickBooks", "check") + btn("Redo bills", "bills"));
+    html += task("FSG commission bill", whBillText(a.expFsg, a.fsgLog, "Frontier"), btn("Check with QuickBooks", "check") + btn("Redo bills", "bills"));
+    html += '<div class="wh-res" data-res="' + a.week + '"></div>';
+    tr.innerHTML = '<td colspan="7">' + html + "</td>";
+    return tr;
+  }
+  function whBillText(exp, log, who){
+    if(!wh.logOk) return "Expected " + fmtUSD(exp) + ". The site couldn\u2019t read the QuickBooks send log.";
+    if(!log) return exp > 0 ? who + " bill of " + fmtUSD(exp) + " has not been sent to QuickBooks." : "Nothing due this week.";
+    return "Sent as " + escHtml(log.doc_number) + " for " + fmtUSD(Number(log.amount)) + " on " + escHtml(String(log.created_at).slice(0, 10)) + (Math.abs(Number(log.amount) - exp) > 0.01 ? ". The site now works out " + fmtUSD(exp) + "." : ".");
+  }
+  function whClick(ev){
+    var b = ev.target.closest("button[data-act]");
+    if(b){ ev.stopPropagation(); var act = b.getAttribute("data-act"), week = b.getAttribute("data-week"); if(act === "check") whCheckBills(week, b); else whGo(week, act); return; }
+    var tr = ev.target.closest("tr.wh-week"); if(!tr) return;
+    var d = tr.getAttribute("data-week"); wh.open[d] = !wh.open[d]; whRender();
+  }
+  // ask QuickBooks (dry run, nothing is created) whether this week's bills would go through, and say why not
+  async function whCheckBills(week, btn){
+    var a = wh.data[week], out = document.querySelector('.wh-res[data-res="' + week + '"]');
+    function say(h){ if(out) out.innerHTML = h; }
+    var lines = computeBillLines(week, a.pay, a.fsg), dateStr = fmtDateMDY(week), bills = [];
+    function mk(prefix, vendor, memo, items, log){
+      if(!items.length) return;
+      bills.push({ doc_number: log ? log.doc_number : prefix + "-" + week.replace(/-/g, ""), vendor: vendor, txn_date: week, due_date: week, terms: BILL_TERMS, memo: memo,
+        lines: items.map(function(it){ return { account: it.category, description: it.description, amount: round2(it.amount), class: it.klass || "" }; }) });
+    }
+    mk("WC", WC_VENDOR, "Weekly workers' comp premium \u2014 week ending " + dateStr, lines.wc, a.wcLog);
+    mk("S4L", FSG_VENDOR, "Weekly FSG commission \u2014 week ending " + dateStr, lines.fsg, a.fsgLog);
+    if(!bills.length){ say('<span class="wh-none">No bills due this week.</span>'); return; }
+    btn.disabled = true; say('<span class="wh-none">Checking with QuickBooks\u2026</span>');
+    try{
+      var chk = await qbiCall("validate_bills", { bills: bills });
+      say(chk.results.map(function(x){
+        var what = bills.filter(function(b){ return b.doc_number === x.doc_number; })[0];
+        var label = escHtml((what ? what.vendor + " " : "") + x.doc_number);
+        if(x.ok) return '<div class="wh-ok">\u2713 ' + label + ": not in QuickBooks yet and ready to send (" + fmtUSD(x.total) + ").</div>";
+        if(x.status === "exists") return '<div class="wh-warn">! ' + label + ": already in QuickBooks. To send a corrected one, delete or change that bill in QuickBooks first.</div>";
+        return '<div class="wh-bad">\u2717 ' + label + ": " + escHtml(x.error || "QuickBooks refused it.") + "</div>";
+      }).join(""));
+    }catch(e){ say('<div class="wh-bad">' + escHtml((e && e.message) || "Couldn\u2019t reach QuickBooks.") + "</div>"); }
+    finally{ btn.disabled = false; }
+  }
+  // open the Weekly update page on that week, pointed at the step to redo
+  var WH_REDO = {
+    payroll: ["Payroll &amp; commissions", "Add this week\u2019s payroll report and WC report, click Review everything, then Update everything. Saving again replaces that week\u2019s rows for the same locations, so nothing is doubled.", "upl-payroll-file"],
+    invoices: ["Sales &amp; invoices", "Sales are re-read when you click Review everything: locations without a PDF come from QuickBooks again, and the PDFs you add are read fresh. Add the payroll and WC reports too, then Update everything.", "inv-file"],
+    placements: ["Placements", "The placements step reads the payroll report. Add it, click Review everything, then Update everything (or Update placements in the section below).", "plc-up-end"],
+    bills: ["Weekly vendor bills", "The bills below use what is saved for this week. Check the lines (a missing class means the location needs an office code), then Send bills to QuickBooks.", "bills-export-row"]
+  };
+  function whGo(week, task){
+    showSection("upload");
+    var wi = document.getElementById("upl-week-input"); wi.value = week; wi.dispatchEvent(new Event("change", { bubbles: true }));
+    var info = WH_REDO[task] || WH_REDO.payroll, view = document.getElementById("view-upload"), note = document.getElementById("upl-redo-note");
+    if(!note){ note = document.createElement("div"); note.id = "upl-redo-note"; view.insertBefore(note, view.firstChild); }
+    note.innerHTML = '<div><strong>Redoing ' + info[0] + " for the week ending " + escHtml(fmtDate(week)) + ".</strong> " + info[1] + '</div><button type="button" class="icon-btn" id="upl-redo-x">Dismiss</button>';
+    document.getElementById("upl-redo-x").addEventListener("click", function(){ note.remove(); });
+    setTimeout(function(){ var el = document.getElementById(info[2]); el = el && (el.closest("section") || el.closest(".panel-row") || el); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
   }
 
 
