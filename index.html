@@ -1982,7 +1982,8 @@
                 <span>Bill numbers:</span>
                 <label>Key Risk <input type="text" id="bills-no-wc" maxlength="21" style="width:170px;"></label>
                 <label>Frontier <input type="text" id="bills-no-s4l" maxlength="21" style="width:170px;"></label>
-                <span style="color:var(--text-secondary);">These follow the check date. Already used one in QuickBooks? Change it here (for example add -2) before sending or downloading.</span>
+                <label>Bill date <input type="date" id="bills-date"></label>
+                <span style="color:var(--text-secondary);">The numbers and bill date follow the check date; the bills are due on receipt, so the due date is the same as the bill date. Already used a number in QuickBooks? Change it here (for example add -2) before sending or downloading.</span>
               </div>
               <div class="panel-sub" id="bills-qbo-status" style="margin:0 0 10px;"></div>
               <div class="table-scroll">
@@ -8704,6 +8705,12 @@ var RELIEF = (function(){
     billNosWeek = week;
     if(typeof billsQboConfirm !== "undefined" && billsQboConfirm){ clearTimeout(billsQboConfirm); billsQboConfirm = null; var bb = document.getElementById("bills-qbo-btn"); if(bb) bb.textContent = "Send bills to QuickBooks"; }
     a.value = "WC-" + week.replace(/-/g, ""); b.value = "S4L-" + week.replace(/-/g, "");
+    var bd = document.getElementById("bills-date"); if(bd) bd.value = week;
+  }
+  // the date the bills carry in QuickBooks (bill date, and due date since terms are due on receipt); the week-ending date stays in the memo
+  function billDate(week){
+    var el = document.getElementById("bills-date"), v = el ? String(el.value || "").trim() : "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : week;
   }
   function billNo(prefix, week){
     var el = document.getElementById(prefix === "WC" ? "bills-no-wc" : "bills-no-s4l");
@@ -8712,7 +8719,7 @@ var RELIEF = (function(){
   }
   function buildBillsCsv(week){
     var lines = computeBillLines(week, billsData.pay, billsData.fsg);
-    var dateStr = fmtDateMDY(week);
+    var dateStr = fmtDateMDY(week), billDateStr = fmtDateMDY(billDate(week));
     var rows = [];
     rows.push(csvRow(["*Bill Number","*Vendor","Mailing Address","Terms","*Bill Date","Due Date","Location","Memo",
       "*Type","Category/Account","Product/Service","Quantity","Rate","Description","Amount","Billable","Customer/Project","Tax Rate","Class"]));
@@ -8722,7 +8729,7 @@ var RELIEF = (function(){
       var billNumber = billNo(prefix, week);
       items.forEach(function(item, idx){
         if(idx === 0){
-          rows.push(csvRow([billNumber, vendor, "", BILL_TERMS, dateStr, dateStr, "", memo,
+          rows.push(csvRow([billNumber, vendor, "", BILL_TERMS, billDateStr, billDateStr, "", memo,
             "Category Details", item.category, "", "", "", item.description, item.amount.toFixed(2), "", "", "", item.klass || ""]));
         }else{
           rows.push(csvRow([billNumber, "", "", "", "", "", "", "",
@@ -8803,7 +8810,7 @@ var RELIEF = (function(){
     var lines = computeBillLines(week, billsData.pay, billsData.fsg), dateStr = fmtDateMDY(week), out = [];
     function mk(prefix, vendor, memo, items){
       if(!items.length) return;
-      out.push({ doc_number: billNo(prefix, week), vendor: vendor, txn_date: week, due_date: week, terms: BILL_TERMS, memo: memo,
+      out.push({ doc_number: billNo(prefix, week), vendor: vendor, txn_date: billDate(week), due_date: billDate(week), terms: BILL_TERMS, memo: memo,
         lines: items.map(function(it){ return { account: it.category, description: it.description, amount: round2(it.amount), class: it.klass || "" }; }) });
     }
     mk("WC", WC_VENDOR, "Weekly workers' comp premium \u2014 week ending " + dateStr, lines.wc);
@@ -8840,6 +8847,10 @@ var RELIEF = (function(){
     }catch(e){ say(e.message, "var(--critical)"); }
     finally{ btn.disabled = false; if(!billsQboConfirm) btn.textContent = "Send bills to QuickBooks"; }
   }
+  ["bills-date", "bills-no-wc", "bills-no-s4l"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener("input", function(){ if(billsQboConfirm){ clearTimeout(billsQboConfirm); billsQboConfirm = null; var bb = document.getElementById("bills-qbo-btn"); if(bb) bb.textContent = "Send bills to QuickBooks"; } });
+  });
   var billsQboBtnEl = document.getElementById("bills-qbo-btn");
   if(billsQboBtnEl) billsQboBtnEl.addEventListener("click", billsSendQbo);
   var billsDownloadBtnEl = document.getElementById("bills-download-btn");
